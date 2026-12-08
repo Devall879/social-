@@ -144,15 +144,15 @@
               {% endif %}
 
               <div class="post-engagement-counts" aria-label="Post engagement">
-                <span><strong>{{ post.like_count }}</strong> {% if post.like_count == 1 %}like{% else %}likes{% endif %}</span>
+                <span><strong data-like-count>{{ post.like_count }}</strong> <span data-like-word>{% if post.like_count == 1 %}like{% else %}likes{% endif %}</span></span>
                 <a href="#comments-{{ post.id }}"><strong>{{ post.comment_count }}</strong> {% if post.comment_count == 1 %}comment{% else %}comments{% endif %}</a>
               </div>
               <div class="post-action-row">
-                <form method="post" action="{{ url_for('toggle_like', post_id=post.id) }}">
+                <form class="like-form" method="post" action="{{ url_for('toggle_like', post_id=post.id) }}">
                   <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
                   <button class="action-button like-button {% if post.liked_by_user %}is-liked{% endif %}" type="submit" aria-pressed="{{ 'true' if post.liked_by_user else 'false' }}" aria-label="{{ 'Unlike' if post.liked_by_user else 'Like' }} this post">
                     <i class="fa-icon {% if post.liked_by_user %}fa-solid{% else %}fa-regular{% endif %} fa-heart" aria-hidden="true"></i>
-                    <span>{{ 'Liked' if post.liked_by_user else 'Like' }}</span>
+                    <span class="like-label">{{ 'Liked' if post.liked_by_user else 'Like' }}</span>
                   </button>
                 </form>
                 <a class="action-button comments-link" href="#comments-{{ post.id }}"><span class="comment-outline" aria-hidden="true"><i class="fa-icon fa-regular fa-comment" aria-hidden="true"></i></span><span>Comment</span></a>
@@ -229,6 +229,7 @@
       filenameLabel.classList.toggle('has-file', mediaInput.files.length > 0);
     });
   </script>
+  <script src="{{ url_for('static', filename='likes.js') }}" defer></script>
   <script src="{{ url_for('static', filename='notifications.js') }}" defer></script>
 </body>
 </html>

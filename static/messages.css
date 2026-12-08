@@ -12,4 +12,5 @@
 
 @media (max-width: 700px) {
   .inbox-layout, .chat-layout { width: calc(100% - 28px); margin-top: 20px; }.inbox-heading { align-items: center; gap: 8px; }.inbox-heading h1 { font-size: 23px; }.inbox-heading > div > p:last-child { font-size: 9px; }.new-message-link { padding: 8px 9px; font-size: 8px; }.conversation-preview { min-height: 69px; gap: 9px; padding: 10px 11px; }.conversation-avatar { width: 38px; height: 38px; }.conversation-name { font-size: 9px; }.conversation-last-message { max-width: 60vw; font-size: 8px; }.conversation-meta { font-size: 7px; }.chat-header { height: 61px; padding: 0 11px; }.chat-thread { height: 62vh; min-height: 250px; padding: 15px 10px; gap: 10px; }.chat-message { max-width: 88%; }.chat-message-content > p { padding: 9px 11px; font-size: 9px; }.chat-compose { gap: 7px; padding: 9px; }.chat-compose button { padding: 0 10px; }
+  .chat-compose textarea { min-height: 48px; }
 }

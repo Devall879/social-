@@ -1198,10 +1198,15 @@ def create_post():
 
 @app.route("/posts/<int:post_id>/like", methods=["POST"])
 def toggle_like(post_id):
+    wants_json = request.accept_mimetypes.best == "application/json"
     user = current_user()
     if user is None:
+        if wants_json:
+            return jsonify(error="authentication_required"), 401
         return redirect(url_for("login"))
     if not valid_csrf():
+        if wants_json:
+            return jsonify(error="invalid_csrf_token"), 400
         flash("That form has expired. Please try again.", "error")
         return redirect(url_for("home"))
 
@@ -1230,6 +1235,16 @@ def toggle_like(post_id):
             )
             if cursor.rowcount:
                 create_notification(connection, post["user_id"], user["id"], "like", post_id=post_id)
+        liked_by_user = connection.execute(
+            "SELECT 1 FROM post_likes WHERE post_id = ? AND user_id = ?",
+            (post_id, user["id"]),
+        ).fetchone() is not None
+        like_count = connection.execute(
+            "SELECT COUNT(*) AS total FROM post_likes WHERE post_id = ?",
+            (post_id,),
+        ).fetchone()["total"]
+    if wants_json:
+        return jsonify(liked=liked_by_user, like_count=like_count)
     return redirect(url_for("home"))
 
 
