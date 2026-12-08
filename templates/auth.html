@@ -23,8 +23,8 @@
         <div class="social-scene" aria-label="A preview of a community post">
           <div class="orbit orbit-one"></div>
           <div class="orbit orbit-two"></div>
-          <div class="scene-spark spark-one">✳</div>
-          <div class="scene-spark spark-two">✦</div>
+          <div class="scene-spark spark-one"><i class="fa-icon fa-solid fa-sparkles" aria-hidden="true"></i></div>
+          <div class="scene-spark spark-two"><i class="fa-icon fa-solid fa-star" aria-hidden="true"></i></div>
           <div class="mini-avatar avatar-one" aria-hidden="true">M</div>
           <div class="mini-avatar avatar-two" aria-hidden="true">J</div>
           <div class="mini-avatar avatar-three" aria-hidden="true">A</div>
@@ -34,14 +34,14 @@
               <div><strong>Sam Rivera</strong><span>@sam.rivera · 2h</span></div>
               <span class="preview-menu" aria-hidden="true">···</span>
             </div>
-            <p>Found a tiny bookshop tucked behind the flower market. This is your sign to take the long way home. 🌷</p>
+            <p>Found a tiny bookshop tucked behind the flower market. This is your sign to take the long way home. <i class="fa-icon fa-solid fa-seedling" aria-hidden="true"></i></p>
             <div class="preview-photo" aria-hidden="true">
               <span class="sun"></span><span class="window window-one"></span><span class="window window-two"></span>
               <span class="plant plant-one"></span><span class="plant plant-two"></span>
             </div>
-            <div class="preview-reactions"><span>♡ &nbsp;24</span><span>◌ &nbsp;8 replies</span><span class="reaction-hearts">♥ ✦</span></div>
+            <div class="preview-reactions"><span><i class="fa-icon fa-regular fa-heart" aria-hidden="true"></i> &nbsp;24</span><span><i class="fa-icon fa-regular fa-comment" aria-hidden="true"></i> &nbsp;8 replies</span><span class="reaction-hearts"><i class="fa-icon fa-solid fa-heart" aria-hidden="true"></i> <i class="fa-icon fa-solid fa-star" aria-hidden="true"></i></span></div>
           </article>
-          <div class="scene-note"><span class="note-heart">♥</span><span>little moments,<br><strong>shared together</strong></span></div>
+          <div class="scene-note"><span class="note-heart"><i class="fa-icon fa-solid fa-heart" aria-hidden="true"></i></span><span>little moments,<br><strong>shared together</strong></span></div>
         </div>
       </div>
 
@@ -68,7 +68,7 @@
             <div class="flash-list" aria-live="polite">
               {% for category, message in messages %}
                 <div class="flash flash-{{ category }}" role="alert">
-                  <span class="flash-icon" aria-hidden="true">{% if category == 'success' %}✓{% else %}!{% endif %}</span>
+                  <span class="flash-icon" aria-hidden="true">{% if category == 'success' %}<i class="fa-icon fa-solid fa-check" aria-hidden="true"></i>{% else %}!{% endif %}</span>
                   {{ message }}
                 </div>
               {% endfor %}
@@ -82,28 +82,28 @@
             <div class="field">
               <label for="email">Email address</label>
               <div class="input-wrap">
-                <svg class="field-icon" viewBox="0 0 24 24" fill="none" aria-hidden="true"><rect x="3.5" y="5.5" width="17" height="13" rx="3"/><path d="m5 7 7 5.5L19 7"/></svg>
+                <i class="fa-icon field-icon fa-solid fa-envelope" aria-hidden="true"></i>
                 <input id="email" name="email" type="email" value="{{ email|default('') }}" placeholder="you@example.com" autocomplete="email" maxlength="254" required autofocus>
               </div>
             </div>
             <div class="field">
               <div class="label-row"><label for="password">Password</label></div>
               <div class="input-wrap">
-                <svg class="field-icon" viewBox="0 0 24 24" fill="none" aria-hidden="true"><rect x="4.5" y="10" width="15" height="10" rx="2.5"/><path d="M8 10V7a4 4 0 0 1 8 0v3M12 14v2.5"/></svg>
+                <i class="fa-icon field-icon fa-solid fa-lock" aria-hidden="true"></i>
                 <input id="password" name="password" type="password" placeholder="Your password" autocomplete="current-password" maxlength="128" required>
                 <button class="password-toggle" type="button" data-toggle-password="password" aria-label="Show password">Show</button>
               </div>
             </div>
-            <button class="submit-button" type="submit">Log in <span aria-hidden="true">→</span></button>
+            <button class="submit-button" type="submit">Log in <span aria-hidden="true"><i class="fa-icon fa-solid fa-arrow-right" aria-hidden="true"></i></span></button>
           </form>
-          <p class="switch-prompt">New around here? <a href="{{ url_for('register') }}">Create an account <span aria-hidden="true">↗</span></a></p>
+          <p class="switch-prompt">New around here? <a href="{{ url_for('register') }}">Create an account <span aria-hidden="true"><i class="fa-icon fa-solid fa-arrow-up-right-from-square" aria-hidden="true"></i></span></a></p>
         {% else %}
           <form class="auth-form register-form" method="post" action="{{ url_for('register') }}">
             <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
             <div class="field">
               <label for="name">Your name</label>
               <div class="input-wrap">
-                <svg class="field-icon" viewBox="0 0 24 24" fill="none" aria-hidden="true"><circle cx="12" cy="8" r="3.5"/><path d="M5 20a7 7 0 0 1 14 0"/></svg>
+                <i class="fa-icon field-icon fa-solid fa-user" aria-hidden="true"></i>
                 <input id="name" name="name" type="text" value="{{ name|default('') }}" placeholder="How should we call you?" autocomplete="name" maxlength="80" required autofocus>
               </div>
             </div>
@@ -117,14 +117,14 @@
             <div class="field">
               <label for="email">Email address</label>
               <div class="input-wrap">
-                <svg class="field-icon" viewBox="0 0 24 24" fill="none" aria-hidden="true"><rect x="3.5" y="5.5" width="17" height="13" rx="3"/><path d="m5 7 7 5.5L19 7"/></svg>
+                <i class="fa-icon field-icon fa-solid fa-envelope" aria-hidden="true"></i>
                 <input id="email" name="email" type="email" value="{{ email|default('') }}" placeholder="you@example.com" autocomplete="email" maxlength="254" required>
               </div>
             </div>
             <div class="field">
               <label for="password">Password <span class="label-hint">— 8 characters or more</span></label>
               <div class="input-wrap">
-                <svg class="field-icon" viewBox="0 0 24 24" fill="none" aria-hidden="true"><rect x="4.5" y="10" width="15" height="10" rx="2.5"/><path d="M8 10V7a4 4 0 0 1 8 0v3M12 14v2.5"/></svg>
+                <i class="fa-icon field-icon fa-solid fa-lock" aria-hidden="true"></i>
                 <input id="password" name="password" type="password" placeholder="Make it a good one" autocomplete="new-password" minlength="8" maxlength="128" required>
                 <button class="password-toggle" type="button" data-toggle-password="password" aria-label="Show password">Show</button>
               </div>
@@ -132,15 +132,15 @@
             <div class="field">
               <label for="confirm_password">Confirm password</label>
               <div class="input-wrap">
-                <svg class="field-icon" viewBox="0 0 24 24" fill="none" aria-hidden="true"><rect x="4.5" y="10" width="15" height="10" rx="2.5"/><path d="M8 10V7a4 4 0 0 1 8 0v3M12 14v2.5"/></svg>
+                <i class="fa-icon field-icon fa-solid fa-lock" aria-hidden="true"></i>
                 <input id="confirm_password" name="confirm_password" type="password" placeholder="One more time" autocomplete="new-password" minlength="8" maxlength="128" required>
               </div>
             </div>
-            <button class="submit-button" type="submit">Create my account <span aria-hidden="true">→</span></button>
+            <button class="submit-button" type="submit">Create my account <span aria-hidden="true"><i class="fa-icon fa-solid fa-arrow-right" aria-hidden="true"></i></span></button>
           </form>
-          <p class="switch-prompt">Already have a little corner here? <a href="{{ url_for('login') }}">Log in <span aria-hidden="true">↗</span></a></p>
+          <p class="switch-prompt">Already have a little corner here? <a href="{{ url_for('login') }}">Log in <span aria-hidden="true"><i class="fa-icon fa-solid fa-arrow-up-right-from-square" aria-hidden="true"></i></span></a></p>
         {% endif %}
-        <p class="privacy-note"><svg viewBox="0 0 16 16" fill="none" aria-hidden="true"><path d="M8 1.8 13 4v3.3c0 3-2.1 5.5-5 6.9-2.9-1.4-5-3.9-5-6.9V4l5-2.2Z"/><path d="m5.7 8 1.5 1.5 3.1-3.1"/></svg>Your details stay yours. Always.</p>
+        <p class="privacy-note"><i class="fa-icon fa-solid fa-shield-halved" aria-hidden="true"></i>Your details stay yours. Always.</p>
       </div>
       <p class="panel-footer">© 2026 gather <span>•</span> A softer corner of the internet</p>
     </section>

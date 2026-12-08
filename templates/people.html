@@ -16,14 +16,14 @@
       <span class="brand-mark" aria-hidden="true"><span></span><span></span><span></span><span></span></span>
       <span>gather</span>
     </a>
-    <div class="header-message"><span class="header-spark" aria-hidden="true">✳</span> find your people</div>
+    <div class="header-message"><span class="header-spark" aria-hidden="true"><i class="fa-icon fa-solid fa-sparkles" aria-hidden="true"></i></span> find your people</div>
     <div class="header-account">
       <a class="notification-bell" data-count-url="{{ url_for('notification_count_api') }}" data-badge-class="notification-count" data-label="Notifications" href="{{ url_for('notification_center') }}" aria-label="Notifications{% if unread_notification_count %}, {{ unread_notification_count }} unread{% endif %}" title="Notifications">
-        <svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M18 9a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9ZM10 21h4"/></svg>
+        <i class="fa-icon fa-solid fa-bell" aria-hidden="true"></i>
         {% if unread_notification_count %}<span class="unread-count-badge notification-count">{% if unread_notification_count > 99 %}99+{% else %}{{ unread_notification_count }}{% endif %}</span>{% endif %}
       </a>
       <a class="message-bell" data-count-url="{{ url_for('unread_message_count_api') }}" data-badge-class="message-count" data-label="Messages" href="{{ url_for('messages') }}" aria-label="Messages{% if unread_message_count %}, {{ unread_message_count }} unread{% endif %}" title="Messages">
-        <svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M4 5.5h16v11H9l-5 3v-14Z"/><path d="M8 10h8M8 13h5"/></svg>
+        <i class="fa-icon fa-solid fa-message" aria-hidden="true"></i>
         {% if unread_message_count %}<span class="unread-count-badge message-count">{% if unread_message_count > 99 %}99+{% else %}{{ unread_message_count }}{% endif %}</span>{% endif %}
       </a>
       <a class="header-avatar-link" href="{{ url_for('profile_page', username=user.username) }}" aria-label="View your profile">
@@ -45,7 +45,7 @@
       <div class="feed-flashes" aria-live="polite">
         {% for category, message in messages %}
           <div class="feed-flash feed-flash-{{ category }}" role="status">
-            <span aria-hidden="true">{% if category == 'success' %}✓{% else %}!{% endif %}</span>{{ message }}
+            <span aria-hidden="true">{% if category == 'success' %}<i class="fa-icon fa-solid fa-check" aria-hidden="true"></i>{% else %}!{% endif %}</span>{{ message }}
           </div>
         {% endfor %}
       </div>
@@ -53,17 +53,17 @@
   {% endwith %}
 
   <main class="people-layout">
-    <a class="people-back-link" href="{{ url_for('home') }}"><span aria-hidden="true">←</span> Back to your feed</a>
+    <a class="people-back-link" href="{{ url_for('home') }}"><span aria-hidden="true"><i class="fa-icon fa-solid fa-arrow-left" aria-hidden="true"></i></span> Back to your feed</a>
     <section class="people-intro">
-      <div class="people-intro-art" aria-hidden="true"><span class="people-orbit"></span><span class="people-flower">✳</span><span class="people-star">✦</span></div>
+      <div class="people-intro-art" aria-hidden="true"><span class="people-orbit"></span><span class="people-flower"><i class="fa-icon fa-solid fa-sparkles" aria-hidden="true"></i></span><span class="people-star"><i class="fa-icon fa-solid fa-star" aria-hidden="true"></i></span></div>
       <p class="profile-eyebrow">GOOD THINGS ARE BETTER SHARED</p>
       <h1>Find your people<span>.</span></h1>
       <p>Search by name or username, then follow along with what they share.</p>
       <form class="people-search" method="get" action="{{ url_for('people_directory') }}" role="search">
         <label class="sr-only" for="member-search">Search names and usernames</label>
-        <svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><circle cx="10.8" cy="10.8" r="6.3"/><path d="m15.5 15.5 4.2 4.2"/></svg>
+        <i class="fa-icon fa-solid fa-magnifying-glass" aria-hidden="true"></i>
         <input id="member-search" name="q" type="search" value="{{ query }}" placeholder="Search a name or username" maxlength="50" autocomplete="off">
-        {% if query %}<a class="clear-search" href="{{ url_for('people_directory') }}" aria-label="Clear search">×</a>{% endif %}
+        {% if query %}<a class="clear-search" href="{{ url_for('people_directory') }}" aria-label="Clear search"><i class="fa-icon fa-solid fa-xmark" aria-hidden="true"></i></a>{% endif %}
         <button type="submit">Search</button>
       </form>
     </section>
@@ -92,7 +92,7 @@
                 <input type="hidden" name="return_to" value="people">
                 <input type="hidden" name="search_query" value="{{ query }}">
                 <button class="follow-button {% if member.is_following %}following{% endif %}" type="submit" aria-pressed="{{ 'true' if member.is_following else 'false' }}">
-                  {% if member.is_following %}<span aria-hidden="true">✓</span> Following · unfollow{% else %}<span aria-hidden="true">＋</span> Follow{% endif %}
+                  {% if member.is_following %}<span aria-hidden="true"><i class="fa-icon fa-solid fa-check" aria-hidden="true"></i></span> Following · unfollow{% else %}<span aria-hidden="true"><i class="fa-icon fa-solid fa-plus" aria-hidden="true"></i></span> Follow{% endif %}
                 </button>
               </form>
               <form class="member-message-form" method="post" action="{{ url_for('start_conversation', user_id=member.id) }}">
@@ -103,9 +103,9 @@
           {% endfor %}
         </div>
       {% elif query %}
-        <div class="people-empty"><span aria-hidden="true">⌕</span><h3>No one found for “{{ query }}”</h3><p>Try another name or username.</p></div>
+        <div class="people-empty"><span aria-hidden="true"><i class="fa-icon fa-solid fa-magnifying-glass" aria-hidden="true"></i></span><h3>No one found for “{{ query }}”</h3><p>Try another name or username.</p></div>
       {% else %}
-        <div class="people-empty"><span aria-hidden="true">✳</span><h3>You’re the first one here.</h3><p>When other people join, you’ll be able to find and follow them here.</p></div>
+        <div class="people-empty"><span aria-hidden="true"><i class="fa-icon fa-solid fa-sparkles" aria-hidden="true"></i></span><h3>You’re the first one here.</h3><p>When other people join, you’ll be able to find and follow them here.</p></div>
       {% endif %}
     </section>
   </main>

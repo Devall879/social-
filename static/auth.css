@@ -1,4 +1,6 @@
 @import url('https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Manrope:wght@400;500;600;700;800&display=swap');
+@import url('https://cdnjs.cloudflare.com/ajax/libs/font-awesome/7.3.1/css/all.min.css');
+.fa-icon { font-style: normal; line-height: 1; }
 
 :root {
   color-scheme: light;
@@ -94,7 +96,7 @@ a { color: inherit; }
 .label-hint { color: #aaa3ae; font-weight: 400; }
 .input-wrap { height: 48px; display: flex; align-items: center; gap: 10px; padding: 0 13px; border: 1px solid var(--line); border-radius: 9px; background: #fff; transition: border-color .18s, box-shadow .18s, background .18s; }
 .input-wrap:focus-within { border-color: #9a75bd; box-shadow: 0 0 0 3px rgba(121,82,164,.1); background: #fff; }
-.field-icon { width: 16px; height: 16px; flex: 0 0 auto; stroke: #a49ca9; stroke-width: 1.5; stroke-linecap: round; stroke-linejoin: round; }
+.field-icon { width: 16px; flex: 0 0 auto; color: #a49ca9; font-size: 14px; text-align: center; }
 .input-wrap input { width: 100%; height: 100%; min-width: 0; padding: 0; outline: 0; border: 0; background: transparent; color: var(--ink); font-size: 12px; }
 .input-wrap input::placeholder { color: #bbb6bf; }
 .at-sign { color: #a49ca9; font-size: 14px; font-weight: 600; }
@@ -107,7 +109,7 @@ a { color: inherit; }
 .switch-prompt a { margin-left: 2px; color: #704a92; font-weight: 700; text-decoration: none; }
 .switch-prompt a:hover { text-decoration: underline; text-underline-offset: 3px; }
 .privacy-note { display: flex; align-items: center; justify-content: center; gap: 7px; margin: 31px 0 0; color: #aaa4ac; font-size: 10px; }
-.privacy-note svg { width: 14px; height: 14px; stroke: #9e8caf; stroke-width: 1.2; stroke-linecap: round; stroke-linejoin: round; }
+.privacy-note .fa-icon { color: #9e8caf; font-size: 14px; }
 .panel-footer { position: absolute; bottom: 27px; color: #aaa4ac; }
 .flash-list { display: grid; gap: 8px; margin: -13px 0 20px; }
 .flash { display: flex; align-items: flex-start; gap: 9px; padding: 11px 12px; border: 1px solid #efd8d9; border-radius: 8px; background: #fff7f6; color: #8d5154; font-size: 11px; line-height: 1.45; }

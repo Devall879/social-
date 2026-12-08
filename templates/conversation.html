@@ -15,15 +15,15 @@
       <span class="brand-mark" aria-hidden="true"><span></span><span></span><span></span><span></span></span>
       <span>gather</span>
     </a>
-    <a class="header-find-people" href="{{ url_for('people_directory') }}">People <span aria-hidden="true">↗</span></a>
-    <div class="header-message"><span class="header-spark" aria-hidden="true">✳</span> conversations, just between you</div>
+    <a class="header-find-people" href="{{ url_for('people_directory') }}">People <span aria-hidden="true"><i class="fa-icon fa-solid fa-arrow-up-right-from-square" aria-hidden="true"></i></span></a>
+    <div class="header-message"><span class="header-spark" aria-hidden="true"><i class="fa-icon fa-solid fa-sparkles" aria-hidden="true"></i></span> conversations, just between you</div>
     <div class="header-account">
       <a class="notification-bell" data-count-url="{{ url_for('notification_count_api') }}" data-badge-class="notification-count" data-label="Notifications" href="{{ url_for('notification_center') }}" aria-label="Notifications{% if unread_notification_count %}, {{ unread_notification_count }} unread{% endif %}" title="Notifications">
-        <svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M18 9a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9ZM10 21h4"/></svg>
+        <i class="fa-icon fa-solid fa-bell" aria-hidden="true"></i>
         {% if unread_notification_count %}<span class="unread-count-badge notification-count">{% if unread_notification_count > 99 %}99+{% else %}{{ unread_notification_count }}{% endif %}</span>{% endif %}
       </a>
       <a class="message-bell" data-count-url="{{ url_for('unread_message_count_api') }}" data-badge-class="message-count" data-label="Messages" href="{{ url_for('messages') }}" aria-label="Messages{% if unread_message_count %}, {{ unread_message_count }} unread{% endif %}" title="Messages">
-        <svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M4 5.5h16v11H9l-5 3v-14Z"/><path d="M8 10h8M8 13h5"/></svg>
+        <i class="fa-icon fa-solid fa-message" aria-hidden="true"></i>
         {% if unread_message_count %}<span class="unread-count-badge message-count">{% if unread_message_count > 99 %}99+{% else %}{{ unread_message_count }}{% endif %}</span>{% endif %}
       </a>
       <a class="header-avatar-link" href="{{ url_for('profile_page', username=user.username) }}" aria-label="View your profile">
@@ -35,11 +35,11 @@
   </header>
 
   {% with messages = get_flashed_messages(with_categories=true) %}
-    {% if messages %}<div class="feed-flashes" aria-live="polite">{% for category, message in messages %}<div class="feed-flash feed-flash-{{ category }}" role="status"><span aria-hidden="true">{% if category == 'success' %}✓{% else %}!{% endif %}</span>{{ message }}</div>{% endfor %}</div>{% endif %}
+    {% if messages %}<div class="feed-flashes" aria-live="polite">{% for category, message in messages %}<div class="feed-flash feed-flash-{{ category }}" role="status"><span aria-hidden="true">{% if category == 'success' %}<i class="fa-icon fa-solid fa-check" aria-hidden="true"></i>{% else %}!{% endif %}</span>{{ message }}</div>{% endfor %}</div>{% endif %}
   {% endwith %}
 
   <main class="chat-layout">
-    <a class="chat-back-link" href="{{ url_for('messages') }}"><span aria-hidden="true">←</span> All messages</a>
+    <a class="chat-back-link" href="{{ url_for('messages') }}"><span aria-hidden="true"><i class="fa-icon fa-solid fa-arrow-left" aria-hidden="true"></i></span> All messages</a>
     <section class="chat-panel">
       <header class="chat-header">
         <a class="chat-person-link" href="{{ url_for('profile_page', username=conversation.partner_username) }}">
@@ -63,7 +63,7 @@
             </article>
           {% endfor %}
         {% else %}
-          <div class="chat-empty-start"><span aria-hidden="true">✳</span><p>Say hello to {{ conversation.partner_name }}.</p><small>This is the start of your conversation.</small></div>
+          <div class="chat-empty-start"><span aria-hidden="true"><i class="fa-icon fa-solid fa-sparkles" aria-hidden="true"></i></span><p>Say hello to {{ conversation.partner_name }}.</p><small>This is the start of your conversation.</small></div>
         {% endif %}
       </div>
 
@@ -71,7 +71,7 @@
         <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
         <label class="sr-only" for="message-body">Write a message</label>
         <textarea id="message-body" name="body" maxlength="2000" rows="1" placeholder="Write a message…" required></textarea>
-        <button type="submit" aria-label="Send message">Send <span aria-hidden="true">↗</span></button>
+        <button type="submit" aria-label="Send message">Send <span aria-hidden="true"><i class="fa-icon fa-solid fa-arrow-up-right-from-square" aria-hidden="true"></i></span></button>
       </form>
     </section>
     <p class="chat-privacy-note">A private conversation between you and {{ conversation.partner_name }}.</p>
