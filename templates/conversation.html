@@ -1,0 +1,85 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#f7f5f2">
+  <title>Chat with {{ conversation.partner_name }} · gather</title>
+  <link rel="stylesheet" href="{{ url_for('static', filename='auth.css') }}">
+  <link rel="stylesheet" href="{{ url_for('static', filename='feed.css') }}">
+  <link rel="stylesheet" href="{{ url_for('static', filename='messages.css') }}">
+</head>
+<body class="feed-page conversation-page">
+  <header class="feed-header">
+    <a class="brand brand-dark" href="{{ url_for('home') }}" aria-label="gather home">
+      <span class="brand-mark" aria-hidden="true"><span></span><span></span><span></span><span></span></span>
+      <span>gather</span>
+    </a>
+    <a class="header-find-people" href="{{ url_for('people_directory') }}">People <span aria-hidden="true">↗</span></a>
+    <div class="header-message"><span class="header-spark" aria-hidden="true">✳</span> conversations, just between you</div>
+    <div class="header-account">
+      <a class="notification-bell" data-count-url="{{ url_for('notification_count_api') }}" data-badge-class="notification-count" data-label="Notifications" href="{{ url_for('notification_center') }}" aria-label="Notifications{% if unread_notification_count %}, {{ unread_notification_count }} unread{% endif %}" title="Notifications">
+        <svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M18 9a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9ZM10 21h4"/></svg>
+        {% if unread_notification_count %}<span class="unread-count-badge notification-count">{% if unread_notification_count > 99 %}99+{% else %}{{ unread_notification_count }}{% endif %}</span>{% endif %}
+      </a>
+      <a class="message-bell" data-count-url="{{ url_for('unread_message_count_api') }}" data-badge-class="message-count" data-label="Messages" href="{{ url_for('messages') }}" aria-label="Messages{% if unread_message_count %}, {{ unread_message_count }} unread{% endif %}" title="Messages">
+        <svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M4 5.5h16v11H9l-5 3v-14Z"/><path d="M8 10h8M8 13h5"/></svg>
+        {% if unread_message_count %}<span class="unread-count-badge message-count">{% if unread_message_count > 99 %}99+{% else %}{{ unread_message_count }}{% endif %}</span>{% endif %}
+      </a>
+      <a class="header-avatar-link" href="{{ url_for('profile_page', username=user.username) }}" aria-label="View your profile">
+        <span class="header-avatar" aria-hidden="true">{% if user.profile_image_filename %}<img src="{{ url_for('serve_avatar', filename=user.profile_image_filename) }}" alt="">{% else %}{{ user.display_name[:1]|upper }}{% endif %}</span>
+      </a>
+      <span class="header-username">{{ user.username }}</span>
+      <form method="post" action="{{ url_for('logout') }}"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><button class="header-logout" type="submit">Log out</button></form>
+    </div>
+  </header>
+
+  {% with messages = get_flashed_messages(with_categories=true) %}
+    {% if messages %}<div class="feed-flashes" aria-live="polite">{% for category, message in messages %}<div class="feed-flash feed-flash-{{ category }}" role="status"><span aria-hidden="true">{% if category == 'success' %}✓{% else %}!{% endif %}</span>{{ message }}</div>{% endfor %}</div>{% endif %}
+  {% endwith %}
+
+  <main class="chat-layout">
+    <a class="chat-back-link" href="{{ url_for('messages') }}"><span aria-hidden="true">←</span> All messages</a>
+    <section class="chat-panel">
+      <header class="chat-header">
+        <a class="chat-person-link" href="{{ url_for('profile_page', username=conversation.partner_username) }}">
+          <span class="chat-avatar" aria-hidden="true">{% if conversation.partner_profile_image %}<img src="{{ url_for('serve_avatar', filename=conversation.partner_profile_image) }}" alt="">{% else %}{{ conversation.partner_name[:1]|upper }}{% endif %}</span>
+          <span><strong>{{ conversation.partner_name }}</strong><small>@{{ conversation.partner_username }}</small></span>
+        </a>
+        <a class="chat-profile-link" href="{{ url_for('profile_page', username=conversation.partner_username) }}">View profile</a>
+      </header>
+
+      <div class="chat-thread" id="chat-thread" aria-live="polite">
+        {% if messages %}
+          {% for message in messages %}
+            <article class="chat-message {% if message.sender_id == user.id %}chat-message-own{% else %}chat-message-other{% endif %}">
+              {% if message.sender_id != user.id %}
+                <span class="chat-message-avatar" aria-hidden="true">{% if message.sender_profile_image %}<img src="{{ url_for('serve_avatar', filename=message.sender_profile_image) }}" alt="">{% else %}{{ message.sender_name[:1]|upper }}{% endif %}</span>
+              {% endif %}
+              <div class="chat-message-content">
+                <p>{{ message.body }}</p>
+                <span class="chat-message-meta"><time datetime="{{ message.created_at }}">{{ message.created_at[:16].replace('T', ' ') }}</time>{% if message.sender_id == user.id %}<span>{% if message.read_at %}Seen{% else %}Sent{% endif %}</span>{% endif %}</span>
+              </div>
+            </article>
+          {% endfor %}
+        {% else %}
+          <div class="chat-empty-start"><span aria-hidden="true">✳</span><p>Say hello to {{ conversation.partner_name }}.</p><small>This is the start of your conversation.</small></div>
+        {% endif %}
+      </div>
+
+      <form class="chat-compose" method="post" action="{{ url_for('send_message', conversation_id=conversation.id) }}">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        <label class="sr-only" for="message-body">Write a message</label>
+        <textarea id="message-body" name="body" maxlength="2000" rows="1" placeholder="Write a message…" required></textarea>
+        <button type="submit" aria-label="Send message">Send <span aria-hidden="true">↗</span></button>
+      </form>
+    </section>
+    <p class="chat-privacy-note">A private conversation between you and {{ conversation.partner_name }}.</p>
+  </main>
+  <script>
+    const thread = document.getElementById('chat-thread');
+    thread.scrollTop = thread.scrollHeight;
+  </script>
+  <script src="{{ url_for('static', filename='notifications.js') }}" defer></script>
+</body>
+</html>

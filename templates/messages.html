@@ -1,0 +1,78 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#f7f5f2">
+  <title>Messages · gather</title>
+  <link rel="stylesheet" href="{{ url_for('static', filename='auth.css') }}">
+  <link rel="stylesheet" href="{{ url_for('static', filename='feed.css') }}">
+  <link rel="stylesheet" href="{{ url_for('static', filename='messages.css') }}">
+</head>
+<body class="feed-page messages-page">
+  <header class="feed-header">
+    <a class="brand brand-dark" href="{{ url_for('home') }}" aria-label="gather home">
+      <span class="brand-mark" aria-hidden="true"><span></span><span></span><span></span><span></span></span>
+      <span>gather</span>
+    </a>
+    <a class="header-find-people" href="{{ url_for('people_directory') }}">People <span aria-hidden="true">↗</span></a>
+    <div class="header-message"><span class="header-spark" aria-hidden="true">✳</span> conversations, just between you</div>
+    <div class="header-account">
+      <a class="notification-bell" data-count-url="{{ url_for('notification_count_api') }}" data-badge-class="notification-count" data-label="Notifications" href="{{ url_for('notification_center') }}" aria-label="Notifications{% if unread_notification_count %}, {{ unread_notification_count }} unread{% endif %}" title="Notifications">
+        <svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M18 9a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9ZM10 21h4"/></svg>
+        {% if unread_notification_count %}<span class="unread-count-badge notification-count">{% if unread_notification_count > 99 %}99+{% else %}{{ unread_notification_count }}{% endif %}</span>{% endif %}
+      </a>
+      <a class="message-bell" data-count-url="{{ url_for('unread_message_count_api') }}" data-badge-class="message-count" data-label="Messages" href="{{ url_for('messages') }}" aria-label="Messages{% if unread_message_count %}, {{ unread_message_count }} unread{% endif %}" title="Messages">
+        <svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M4 5.5h16v11H9l-5 3v-14Z"/><path d="M8 10h8M8 13h5"/></svg>
+        {% if unread_message_count %}<span class="unread-count-badge message-count">{% if unread_message_count > 99 %}99+{% else %}{{ unread_message_count }}{% endif %}</span>{% endif %}
+      </a>
+      <a class="header-avatar-link" href="{{ url_for('profile_page', username=user.username) }}" aria-label="View your profile">
+        <span class="header-avatar" aria-hidden="true">{% if user.profile_image_filename %}<img src="{{ url_for('serve_avatar', filename=user.profile_image_filename) }}" alt="">{% else %}{{ user.display_name[:1]|upper }}{% endif %}</span>
+      </a>
+      <span class="header-username">{{ user.username }}</span>
+      <form method="post" action="{{ url_for('logout') }}"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><button class="header-logout" type="submit">Log out</button></form>
+    </div>
+  </header>
+
+  {% with messages = get_flashed_messages(with_categories=true) %}
+    {% if messages %}<div class="feed-flashes" aria-live="polite">{% for category, message in messages %}<div class="feed-flash feed-flash-{{ category }}" role="status"><span aria-hidden="true">{% if category == 'success' %}✓{% else %}!{% endif %}</span>{{ message }}</div>{% endfor %}</div>{% endif %}
+  {% endwith %}
+
+  <main class="inbox-layout">
+    <div class="inbox-heading"><h1>Messages<span>.</span></h1><p>Catch up, share a thought, say hello.</p></div>
+      <a class="new-message-link" href="{{ url_for('people_directory') }}"><span aria-hidden="true">＋</span> Find someone</a>
+    </div>
+
+    {% if conversations %}
+      <section class="conversation-list" aria-label="Your conversations">
+        {% for conversation in conversations %}
+          <a class="conversation-preview {% if conversation.unread_count %}conversation-unread{% endif %}" href="{{ url_for('conversation_page', conversation_id=conversation.id) }}">
+            <span class="conversation-avatar" aria-hidden="true">
+              {% if conversation.partner_profile_image %}<img src="{{ url_for('serve_avatar', filename=conversation.partner_profile_image) }}" alt="">
+              {% else %}{{ conversation.partner_name[:1]|upper }}{% endif %}
+            </span>
+            <span class="conversation-copy">
+              <span class="conversation-name">{{ conversation.partner_name }} <span>@{{ conversation.partner_username }}</span></span>
+              {% if conversation.last_message %}
+                <span class="conversation-last-message">{% if conversation.last_sender_id == user.id %}You: {% endif %}{{ conversation.last_message }}</span>
+              {% else %}<span class="conversation-last-message conversation-first-message">Start the conversation.</span>{% endif %}
+            </span>
+            <span class="conversation-meta">
+              {% if conversation.last_message_at %}<time datetime="{{ conversation.last_message_at }}">{{ conversation.last_message_at[:16].replace('T', ' ') }}</time>{% endif %}
+              {% if conversation.unread_count %}<span class="conversation-unread-count">{{ conversation.unread_count }}</span>{% endif %}
+            </span>
+          </a>
+        {% endfor %}
+      </section>
+    {% else %}
+      <section class="inbox-empty">
+        <div class="inbox-empty-icon" aria-hidden="true">♡</div>
+        <h2>Your inbox is yours to start.</h2>
+        <p>Open someone’s profile or search for a friend to send the first message.</p>
+        <a href="{{ url_for('people_directory') }}">Find people <span aria-hidden="true">↗</span></a>
+      </section>
+    {% endif %}
+  </main>
+  <script src="{{ url_for('static', filename='notifications.js') }}" defer></script>
+</body>
+</html>

@@ -1,0 +1,217 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#f7f5f2">
+  <title>Home feed · gather</title>
+  <link rel="stylesheet" href="{{ url_for('static', filename='auth.css') }}">
+  <link rel="stylesheet" href="{{ url_for('static', filename='feed.css') }}">
+</head>
+<body class="feed-page" id="top">
+  <header class="feed-header">
+    <a class="brand brand-dark" href="{{ url_for('home') }}" aria-label="gather home">
+      <span class="brand-mark" aria-hidden="true"><span></span><span></span><span></span><span></span></span>
+      <span>gather</span>
+    </a>
+    <a class="header-find-people" href="{{ url_for('people_directory') }}">People <span aria-hidden="true">↗</span></a>
+    <div class="header-message"><span class="header-spark">✳</span> a softer corner of the internet</div>
+    <div class="header-account">
+      <a class="notification-bell" data-count-url="{{ url_for('notification_count_api') }}" data-badge-class="notification-count" data-label="Notifications" href="{{ url_for('notification_center') }}" aria-label="Notifications{% if unread_notification_count %}, {{ unread_notification_count }} unread{% endif %}" title="Notifications">
+        <svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M18 9a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9ZM10 21h4"/></svg>
+        {% if unread_notification_count %}<span class="unread-count-badge notification-count">{% if unread_notification_count > 99 %}99+{% else %}{{ unread_notification_count }}{% endif %}</span>{% endif %}
+      </a>
+      <a class="message-bell" data-count-url="{{ url_for('unread_message_count_api') }}" data-badge-class="message-count" data-label="Messages" href="{{ url_for('messages') }}" aria-label="Messages{% if unread_message_count %}, {{ unread_message_count }} unread{% endif %}" title="Messages">
+        <svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M4 5.5h16v11H9l-5 3v-14Z"/><path d="M8 10h8M8 13h5"/></svg>
+        {% if unread_message_count %}<span class="unread-count-badge message-count">{% if unread_message_count > 99 %}99+{% else %}{{ unread_message_count }}{% endif %}</span>{% endif %}
+      </a>
+      <a class="header-avatar-link" href="{{ url_for('profile_page', username=user.username) }}" aria-label="View your profile">
+        <span class="header-avatar" aria-hidden="true">
+          {% if user.profile_image_filename %}<img src="{{ url_for('serve_avatar', filename=user.profile_image_filename) }}" alt="">
+          {% else %}{{ user.display_name[:1]|upper }}{% endif %}
+        </span>
+      </a>
+      <span class="header-username">{{ user.username }}</span>
+      <form method="post" action="{{ url_for('logout') }}">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        <button class="header-logout" type="submit">Log out</button>
+      </form>
+    </div>
+  </header>
+
+  {% with messages = get_flashed_messages(with_categories=true) %}
+    {% if messages %}
+      <div class="feed-flashes" aria-live="polite">
+        {% for category, message in messages %}
+          <div class="feed-flash feed-flash-{{ category }}" role="status">
+            <span aria-hidden="true">{% if category == 'success' %}✓{% else %}!{% endif %}</span>{{ message }}
+          </div>
+        {% endfor %}
+      </div>
+    {% endif %}
+  {% endwith %}
+
+  <div class="feed-layout">
+    <aside class="feed-sidebar">
+      <a class="sidebar-profile" href="{{ url_for('profile_page', username=user.username) }}">
+        <span class="sidebar-avatar" aria-hidden="true">
+          {% if user.profile_image_filename %}<img src="{{ url_for('serve_avatar', filename=user.profile_image_filename) }}" alt="">
+          {% else %}{{ user.display_name[:1]|upper }}{% endif %}
+        </span>
+        <div><strong>{{ user.display_name }}</strong><span>@{{ user.username }}</span></div>
+        <span class="online-dot" title="Signed in"></span>
+      </a>
+      <nav class="feed-navigation" aria-label="Feed navigation">
+        <a class="nav-item nav-item-active" href="#top"><span class="nav-icon" aria-hidden="true">⌂</span>Home feed</a>
+        <a class="nav-item" href="#share"><span class="nav-icon nav-create" aria-hidden="true">＋</span>Share a moment</a>
+        <a class="nav-item" href="{{ url_for('people_directory') }}"><span class="nav-icon" aria-hidden="true">⌕</span>Find people</a>
+        <a class="nav-item" href="{{ url_for('messages') }}"><span class="nav-icon" aria-hidden="true">◌</span>Messages{% if unread_message_count %}<span class="nav-unread-count">{{ unread_message_count }}</span>{% endif %}</a>
+        <a class="nav-item" href="{{ url_for('profile_page', username=user.username) }}"><span class="nav-icon" aria-hidden="true">◉</span>Your profile</a>
+      </nav>
+      <div class="sidebar-note">
+        <span class="note-flower" aria-hidden="true">✳</span>
+        <strong>Little things belong here.</strong>
+        <p>Share a photo, a video, or a thought with your community.</p>
+      </div>
+      <p class="sidebar-footnote">Your posts are visible to signed-in members.</p>
+    </aside>
+
+    <main class="feed-main">
+      <div class="feed-title-row">
+        <div><p class="feed-kicker">YOUR COMMUNITY</p><h1>Home feed<span>.</span></h1></div>
+        <span class="community-pill"><span aria-hidden="true">✦</span> made for sharing</span>
+      </div>
+
+      <section class="composer-card" id="share" aria-labelledby="composer-title">
+        <div class="composer-heading">
+          <span class="composer-avatar" aria-hidden="true">{{ user.display_name[:1]|upper }}</span>
+          <div><h2 id="composer-title">Share a little something</h2><p>What’s happening in your corner?</p></div>
+        </div>
+        <a class="quick-guide-link" href="{{ url_for('guide') }}">How to share, find friends &amp; download video <span aria-hidden="true">↗</span></a>
+        <form class="composer-form" method="post" action="{{ url_for('create_post') }}" enctype="multipart/form-data">
+          <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+          <label class="sr-only" for="caption">Write a caption</label>
+          <textarea id="caption" name="caption" maxlength="2200" placeholder="A thought, a moment, a small win…"></textarea>
+          <div class="composer-bottom">
+            <div class="upload-tools">
+              <label class="upload-button" for="media"><span aria-hidden="true">▧</span><span>Photo or video</span></label>
+              <input class="sr-only" id="media" name="media" type="file" accept="image/png,image/jpeg,image/gif,image/webp,video/mp4,video/webm">
+              <span class="upload-filename" id="upload-filename">Up to 80 MB</span>
+            </div>
+            <button class="share-button" type="submit">Share post <span aria-hidden="true">↗</span></button>
+          </div>
+        </form>
+      </section>
+
+      <div class="feed-section-heading"><h2>Recent moments</h2><span>{{ posts|length }} {% if posts|length == 1 %}post{% else %}posts{% endif %}</span></div>
+
+      {% if posts %}
+        <div class="post-list">
+          {% for post in posts %}
+            <article class="post-card" id="post-{{ post.id }}">
+              <header class="post-header">
+                <a class="post-avatar-link" href="{{ url_for('profile_page', username=post.username) }}" aria-label="View {{ post.display_name }}'s profile">
+                  <span class="post-avatar post-avatar-{{ loop.index0 % 5 }}" aria-hidden="true">
+                    {% if post.profile_image_filename %}<img src="{{ url_for('serve_avatar', filename=post.profile_image_filename) }}" alt="">
+                    {% else %}{{ post.display_name[:1]|upper }}{% endif %}
+                  </span>
+                </a>
+                <div class="post-author"><strong><a href="{{ url_for('profile_page', username=post.username) }}">{{ post.display_name }}</a></strong><span><a href="{{ url_for('profile_page', username=post.username) }}">@{{ post.username }}</a> <i aria-hidden="true">·</i> <time datetime="{{ post.created_at }}">{{ post.created_at[:10] }}</time></span></div>
+                <span class="post-menu-mark" aria-hidden="true">✦</span>
+              </header>
+
+              {% if post.caption %}<p class="post-caption">{{ post.caption }}</p>{% endif %}
+
+              {% if post.media_kind == 'image' %}
+                <div class="post-media post-image-wrap">
+                  <img src="{{ url_for('view_media', filename=post.media_filename) }}" alt="Photo shared by {{ post.display_name }}" loading="lazy">
+                </div>
+              {% elif post.media_kind == 'video' %}
+                <div class="post-media post-video-wrap">
+                  <video controls playsinline preload="metadata">
+                    <source src="{{ url_for('view_media', filename=post.media_filename) }}" type="{% if post.media_filename.endswith('.webm') %}video/webm{% else %}video/mp4{% endif %}">
+                    Your browser can’t play this video.
+                  </video>
+                </div>
+              {% endif %}
+
+              <div class="post-engagement-counts" aria-label="Post engagement">
+                <span><strong>{{ post.like_count }}</strong> {% if post.like_count == 1 %}like{% else %}likes{% endif %}</span>
+                <a href="#comments-{{ post.id }}"><strong>{{ post.comment_count }}</strong> {% if post.comment_count == 1 %}comment{% else %}comments{% endif %}</a>
+              </div>
+              <div class="post-action-row">
+                <form method="post" action="{{ url_for('toggle_like', post_id=post.id) }}">
+                  <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                  <button class="action-button like-button {% if post.liked_by_user %}is-liked{% endif %}" type="submit" aria-pressed="{{ 'true' if post.liked_by_user else 'false' }}" aria-label="{{ 'Unlike' if post.liked_by_user else 'Like' }} this post">
+                    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20.8 8.7c0 4.2-8.8 10-8.8 10s-8.8-5.8-8.8-10A4.7 4.7 0 0 1 12 6.2a4.7 4.7 0 0 1 8.8 2.5Z"/></svg>
+                    <span>{{ 'Liked' if post.liked_by_user else 'Like' }}</span>
+                  </button>
+                </form>
+                <a class="action-button comments-link" href="#comments-{{ post.id }}"><span class="comment-outline" aria-hidden="true">◌</span><span>Comment</span></a>
+                {% if post.media_kind == 'video' %}
+                  <a class="action-button download-button" href="{{ url_for('download_media', filename=post.media_filename) }}" download><span aria-hidden="true">↓</span><span>Download video</span></a>
+                {% endif %}
+              </div>
+
+              {% if post.comments %}
+                <div class="comment-list" id="comments-{{ post.id }}">
+                  {% for comment in post.comments %}
+                    <p class="comment-item"><strong>{{ comment.display_name }}</strong> {{ comment.body }}</p>
+                  {% endfor %}
+                </div>
+              {% else %}
+                <div class="comment-list comment-list-empty" id="comments-{{ post.id }}"><span>Be the first to leave a kind word.</span></div>
+              {% endif %}
+
+              <form class="comment-form" method="post" action="{{ url_for('add_comment', post_id=post.id) }}">
+                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                <label class="sr-only" for="comment-{{ post.id }}">Add a comment</label>
+                <input id="comment-{{ post.id }}" name="body" type="text" maxlength="1000" placeholder="Add a comment…" required>
+                <button type="submit">Post</button>
+              </form>
+            </article>
+          {% endfor %}
+        </div>
+      {% else %}
+        <section class="empty-feed">
+          <div class="empty-art" aria-hidden="true"><span class="empty-sun"></span><span class="empty-flower">✳</span><span class="empty-star">✦</span></div>
+          <p class="feed-kicker">A FRESH LITTLE START</p>
+          <h2>Your feed is waiting.</h2>
+          <p>Share the first photo, video, or thought and get the conversation going.</p>
+          <a href="#share">Create the first post <span aria-hidden="true">↑</span></a>
+        </section>
+      {% endif %}
+    </main>
+
+    <aside class="feed-rightbar">
+      <a class="right-card profile-card profile-card-link" href="{{ url_for('profile_page', username=user.username) }}">
+        <div class="profile-cover"><span class="cover-orb cover-orb-one"></span><span class="cover-orb cover-orb-two"></span><span class="cover-flower">✳</span></div>
+        <div class="profile-card-body">
+          <span class="profile-avatar" aria-hidden="true">
+            {% if user.profile_image_filename %}<img src="{{ url_for('serve_avatar', filename=user.profile_image_filename) }}" alt="">
+            {% else %}{{ user.display_name[:1]|upper }}{% endif %}
+          </span>
+          <h2>{{ user.display_name }}</h2><p>@{{ user.username }}</p>
+          <div class="profile-stat"><strong>{{ posts|length }}</strong><span>shared {% if posts|length == 1 %}moment{% else %}moments{% endif %}</span></div>
+        </div>
+      </a>
+      <section class="right-card community-card">
+        <div class="community-icon" aria-hidden="true">✦</div>
+        <h2>A little reminder</h2>
+        <p>Good conversations start with a kind hello. Leave someone a comment or share something from your day.</p>
+      </section>
+      <p class="right-legal">Posts and videos are available to signed-in members. Downloaded videos save through your browser.</p>
+    </aside>
+  </div>
+
+  <script>
+    const mediaInput = document.getElementById('media');
+    const filenameLabel = document.getElementById('upload-filename');
+    mediaInput.addEventListener('change', () => {
+      filenameLabel.textContent = mediaInput.files.length ? mediaInput.files[0].name : 'Up to 80 MB';
+      filenameLabel.classList.toggle('has-file', mediaInput.files.length > 0);
+    });
+  </script>
+  <script src="{{ url_for('static', filename='notifications.js') }}" defer></script>
+</body>
+</html>

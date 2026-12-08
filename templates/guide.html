@@ -1,0 +1,72 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#f7f5f2">
+  <title>How to use gather</title>
+  <link rel="stylesheet" href="{{ url_for('static', filename='auth.css') }}">
+  <link rel="stylesheet" href="{{ url_for('static', filename='feed.css') }}">
+  <link rel="stylesheet" href="{{ url_for('static', filename='profile.css') }}">
+  <link rel="stylesheet" href="{{ url_for('static', filename='guide.css') }}">
+</head>
+<body class="feed-page guide-page">
+  <header class="feed-header">
+    <a class="brand brand-dark" href="{{ url_for('home') }}" aria-label="gather home">
+      <span class="brand-mark" aria-hidden="true"><span></span><span></span><span></span><span></span></span>
+      <span>gather</span>
+    </a>
+    <a class="header-find-people" href="{{ url_for('people_directory') }}">People <span aria-hidden="true">↗</span></a>
+    <div class="header-message"><span class="header-spark" aria-hidden="true">✳</span> your little how-to</div>
+    <div class="header-account">
+      <a class="notification-bell" data-count-url="{{ url_for('notification_count_api') }}" data-badge-class="notification-count" data-label="Notifications" href="{{ url_for('notification_center') }}" aria-label="Notifications{% if unread_notification_count %}, {{ unread_notification_count }} unread{% endif %}" title="Notifications">
+        <svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M18 9a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9ZM10 21h4"/></svg>
+        {% if unread_notification_count %}<span class="unread-count-badge notification-count">{% if unread_notification_count > 99 %}99+{% else %}{{ unread_notification_count }}{% endif %}</span>{% endif %}
+      </a>
+      <a class="message-bell" data-count-url="{{ url_for('unread_message_count_api') }}" data-badge-class="message-count" data-label="Messages" href="{{ url_for('messages') }}" aria-label="Messages{% if unread_message_count %}, {{ unread_message_count }} unread{% endif %}" title="Messages">
+        <svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M4 5.5h16v11H9l-5 3v-14Z"/><path d="M8 10h8M8 13h5"/></svg>
+        {% if unread_message_count %}<span class="unread-count-badge message-count">{% if unread_message_count > 99 %}99+{% else %}{{ unread_message_count }}{% endif %}</span>{% endif %}
+      </a>
+      <a class="header-avatar-link" href="{{ url_for('profile_page', username=user.username) }}" aria-label="View your profile">
+        <span class="header-avatar" aria-hidden="true">{% if user.profile_image_filename %}<img src="{{ url_for('serve_avatar', filename=user.profile_image_filename) }}" alt="">{% else %}{{ user.display_name[:1]|upper }}{% endif %}</span>
+      </a>
+      <span class="header-username">{{ user.username }}</span>
+      <form method="post" action="{{ url_for('logout') }}"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><button class="header-logout" type="submit">Log out</button></form>
+    </div>
+  </header>
+
+  <main class="guide-layout">
+    <a class="guide-back" href="{{ url_for('home') }}"><span aria-hidden="true">←</span> Back to your feed</a>
+    <section class="guide-hero"><p class="profile-eyebrow">THREE LITTLE THINGS</p><h1>Make the most of<br><em>your corner.</em></h1><p>Here’s how to share a moment, find friends, and save a video.</p><span class="guide-hero-flower" aria-hidden="true">✳</span></section>
+
+    <div class="guide-cards">
+      <article class="guide-card share-guide">
+        <span class="guide-number">01</span><span class="guide-icon" aria-hidden="true">＋</span>
+        <p class="profile-eyebrow">SHARE A MOMENT</p><h2>Post a photo, video, or thought.</h2>
+        <ol><li>Go to <strong>Home feed</strong>.</li><li>Write a caption or choose <strong>Photo or video</strong>.</li><li>Press <strong>Share post</strong>. Your post appears in the feed and your profile.</li></ol>
+        <a href="{{ url_for('home') }}#share">Open the post composer <span aria-hidden="true">↗</span></a>
+      </article>
+      <article class="guide-card find-guide">
+        <span class="guide-number">02</span><span class="guide-icon" aria-hidden="true">⌕</span>
+        <p class="profile-eyebrow">FIND YOUR PEOPLE</p><h2>Search names and usernames.</h2>
+        <ol><li>Open <strong>People</strong> in the top bar.</li><li>Search a display name or username. You can include the <strong>@</strong>.</li><li>Choose <strong>Follow</strong>. Open their profile to see their posts.</li></ol>
+        <a href="{{ url_for('people_directory') }}">Search for friends <span aria-hidden="true">↗</span></a>
+      </article>
+      <article class="guide-card download-guide">
+        <span class="guide-number">03</span><span class="guide-icon" aria-hidden="true">↓</span>
+        <p class="profile-eyebrow">SAVE A VIDEO</p><h2>Download it to your device.</h2>
+        <ol><li>Find a video post in the <strong>Home feed</strong>.</li><li>Press <strong>Download video</strong> below the player.</li><li>Your browser saves it to Downloads or asks where you want it saved.</li></ol>
+        <a href="{{ url_for('home') }}">Go to the home feed <span aria-hidden="true">↗</span></a>
+      </article>
+      <article class="guide-card message-guide">
+        <span class="guide-number">04</span><span class="guide-icon" aria-hidden="true">◌</span>
+        <p class="profile-eyebrow">SEND A PRIVATE MESSAGE</p><h2>Start a one-to-one chat.</h2>
+        <ol><li>Open someone’s profile from a post or People search.</li><li>Choose <strong>Message</strong> and write what you want to say.</li><li>Open the message icon in the top bar to return to your conversations.</li></ol>
+        <a href="{{ url_for('messages') }}">Open your inbox <span aria-hidden="true">↗</span></a>
+      </article>
+    </div>
+    <p class="guide-footnote">Downloaded videos are files shared on gather. Your browser controls the save location.</p>
+  </main>
+  <script src="{{ url_for('static', filename='notifications.js') }}" defer></script>
+</body>
+</html>
