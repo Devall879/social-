@@ -9,6 +9,14 @@
   <link rel="stylesheet" href="{{ url_for('static', filename='feed.css') }}">
 </head>
 <body class="feed-page" id="top">
+  {% if show_login_preloader %}
+    <div class="login-preloader" data-login-preloader role="status" aria-label="Loading your feed">
+      <div class="login-preloader-content">
+        <span class="login-preloader-g" aria-hidden="true"><span class="login-preloader-g-base">G</span><span class="login-preloader-g-fill">G</span></span>
+        <p>Welcome back to your corner</p>
+      </div>
+    </div>
+  {% endif %}
   <header class="feed-header">
     <a class="brand brand-dark" href="{{ url_for('home') }}" aria-label="gather home">
       <span class="brand-mark" aria-hidden="true"><span></span><span></span><span></span><span></span></span>
@@ -205,6 +213,15 @@
   </div>
 
   <script>
+    const loginPreloader = document.querySelector('[data-login-preloader]');
+    if (loginPreloader) {
+      const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+      window.setTimeout(() => {
+        loginPreloader.classList.add('is-done');
+        window.setTimeout(() => loginPreloader.remove(), reduceMotion ? 80 : 520);
+      }, reduceMotion ? 80 : 1480);
+    }
+
     const mediaInput = document.getElementById('media');
     const filenameLabel = document.getElementById('upload-filename');
     mediaInput.addEventListener('change', () => {

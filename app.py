@@ -575,6 +575,7 @@ def login():
             if user and check_password_hash(user["password_hash"], password):
                 session.clear()
                 session["user_id"] = user["id"]
+                session["show_login_preloader"] = True
                 csrf_token()
                 return redirect(url_for("home"))
             flash("We couldn't find a match for that email and password.", "error")
@@ -644,6 +645,7 @@ def home():
     user = current_user()
     if user is None:
         return redirect(url_for("login"))
+    show_login_preloader = session.pop("show_login_preloader", False)
 
     with get_db() as connection:
         post_rows = connection.execute(
@@ -679,7 +681,12 @@ def home():
         item = dict(post)
         item["comments"] = comments_by_post[post["id"]]
         posts.append(item)
-    return render_template("home.html", user=user, posts=posts)
+    return render_template(
+        "home.html",
+        user=user,
+        posts=posts,
+        show_login_preloader=show_login_preloader,
+    )
 
 
 @app.route("/profile/<username>")

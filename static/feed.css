@@ -1,6 +1,16 @@
 :root { --feed-paper: #f7f5f2; --feed-card: #fff; --feed-ink: #302a35; --feed-muted: #8e8791; --feed-line: #ebe7ea; --feed-purple: #745093; --feed-lime: #d9f36a; }
 
 .feed-page { min-height: 100vh; background: var(--feed-paper); color: var(--feed-ink); }
+.login-preloader { position: fixed; z-index: 9999; inset: 0; display: grid; place-items: center; overflow: hidden; background: radial-gradient(circle at 50% 42%, #463652 0, #2d2436 35%, #211a2b 76%); color: #fff; opacity: 1; visibility: visible; transition: opacity .48s ease, visibility .48s ease; }
+.login-preloader::before, .login-preloader::after { content: ''; position: absolute; width: min(70vw, 520px); aspect-ratio: 1; border: 1px solid rgba(255,255,255,.055); border-radius: 50%; pointer-events: none; }
+.login-preloader::before { transform: scale(.72); }.login-preloader::after { transform: scale(1.08); }
+.login-preloader.is-done { opacity: 0; visibility: hidden; pointer-events: none; }
+.login-preloader-content { position: relative; z-index: 1; display: grid; justify-items: center; gap: 17px; }
+.login-preloader-g { display: grid; place-items: center; color: rgba(255,255,255,.15); font: 800 clamp(150px, 27vw, 230px)/.82 'Manrope', 'Segoe UI', sans-serif; letter-spacing: -.08em; text-shadow: 0 12px 65px rgba(0,0,0,.2); }
+.login-preloader-g-base, .login-preloader-g-fill { grid-area: 1 / 1; }
+.login-preloader-g-fill { color: var(--feed-lime); clip-path: inset(100% 0 0); animation: login-g-fill 1.45s cubic-bezier(.22,1,.36,1) forwards; }
+.login-preloader-content p { margin: 0; color: rgba(255,255,255,.78); font: 600 11px 'DM Sans', 'Segoe UI', sans-serif; letter-spacing: .12em; text-transform: uppercase; }
+@keyframes login-g-fill { to { clip-path: inset(0); } }
 .feed-header { height: 72px; position: sticky; z-index: 10; top: 0; display: flex; align-items: center; justify-content: space-between; padding: 0 max(28px, calc((100vw - 1180px) / 2)); border-bottom: 1px solid #eeeaed; background: rgba(255,255,255,.93); backdrop-filter: blur(16px); }
 .feed-header .brand { font-size: 22px; }
 .header-avatar-link { display: block; border-radius: 50%; }
@@ -100,4 +110,5 @@
 }
 @media (prefers-reduced-motion: reduce) {
   .feed-page *, .feed-page *::before, .feed-page *::after { scroll-behavior: auto !important; transition-duration: .01ms !important; animation-duration: .01ms !important; }
+  .login-preloader-g-fill { animation-duration: .01ms !important; }
 }
