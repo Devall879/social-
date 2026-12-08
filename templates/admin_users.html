@@ -8,6 +8,7 @@
   <link rel="stylesheet" href="{{ url_for('static', filename='auth.css') }}">
   <link rel="stylesheet" href="{{ url_for('static', filename='feed.css') }}">
   <link rel="stylesheet" href="{{ url_for('static', filename='admin.css') }}">
+  <script src="{{ url_for('static', filename='admin.js') }}" defer></script>
 </head>
 <body class="feed-page admin-page">
   <header class="feed-header">
@@ -45,13 +46,23 @@
       {% if members %}
         <div class="admin-table-wrap">
           <table class="admin-users-table">
-            <thead><tr><th scope="col">Member</th><th scope="col">Email</th><th scope="col">Joined</th></tr></thead>
+            <thead><tr><th scope="col">Member</th><th scope="col">Email</th><th scope="col">Joined</th><th scope="col">Action</th></tr></thead>
             <tbody>
               {% for member in members %}
                 <tr>
                   <td data-label="Member"><strong>{{ member.display_name }}</strong><span>@{{ member.username }}</span></td>
                   <td data-label="Email">{{ member.email }}</td>
                   <td data-label="Joined"><time datetime="{{ member.created_at }}">{{ member.created_at[:10] }}</time></td>
+                  <td data-label="Action">
+                    {% if member.id == user.id %}
+                      <span class="admin-self-label">Your account</span>
+                    {% else %}
+                      <form class="member-delete-form" method="post" action="{{ url_for('delete_member', member_id=member.id) }}" data-member-name="{{ member.display_name }}" data-member-username="{{ member.username }}">
+                        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                        <button class="member-delete-button" type="submit"><i class="fa-icon fa-solid fa-trash-can" aria-hidden="true"></i> Delete</button>
+                      </form>
+                    {% endif %}
+                  </td>
                 </tr>
               {% endfor %}
             </tbody>

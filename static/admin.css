@@ -17,12 +17,16 @@
 .admin-table-wrap { overflow-x: auto; }
 .admin-users-table { width: 100%; border-collapse: collapse; table-layout: fixed; text-align: left; }
 .admin-users-table th { padding: 11px 21px; color: #a39aa7; background: #fcfbfc; font-size: 8px; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; }
-.admin-users-table th:first-child { width: 36%; }.admin-users-table th:nth-child(2) { width: 42%; }.admin-users-table th:last-child { width: 22%; }
+.admin-users-table th:first-child { width: 28%; }.admin-users-table th:nth-child(2) { width: 36%; }.admin-users-table th:nth-child(3) { width: 17%; }.admin-users-table th:last-child { width: 19%; }
 .admin-users-table td { padding: 14px 21px; border-top: 1px solid #f3f0f3; color: #726a77; font-size: 10px; overflow-wrap: anywhere; }
 .admin-users-table td:first-child strong, .admin-users-table td:first-child span { display: block; }
 .admin-users-table td:first-child strong { color: #4b4351; font-size: 10px; }
 .admin-users-table td:first-child span { margin-top: 3px; color: #a49ca7; font-size: 9px; }
 .admin-users-table time { color: #8e8492; white-space: nowrap; }
+.member-delete-form { margin: 0; }
+.member-delete-button { display: inline-flex; align-items: center; gap: 6px; padding: 7px 9px; border: 1px solid #efd9dd; border-radius: 7px; color: #a34f5b; background: #fff8f8; cursor: pointer; font: 700 9px 'DM Sans', 'Segoe UI', sans-serif; white-space: nowrap; }
+.member-delete-button:hover { border-color: #e4bfc4; color: #8d3644; background: #fff1f2; }
+.admin-self-label { color: #a39aa7; font-size: 9px; }
 .admin-empty { margin: 0; padding: 28px 20px; color: #978f9b; text-align: center; font-size: 10px; }
 .admin-privacy-note { margin: 12px 3px; color: #aaa3ad; text-align: center; font-size: 8px; }
 
@@ -41,5 +45,5 @@
   .admin-users-table td:first-child { display: block; text-align: left; }
   .admin-users-table td:first-child::before { display: block; margin-bottom: 5px; }
   .admin-users-table td:nth-child(2) { overflow-wrap: anywhere; }
-  .admin-users-table td:last-child { justify-content: flex-start; text-align: left; }
+  .admin-users-table td:last-child { justify-content: space-between; text-align: right; }
 }

@@ -811,6 +811,47 @@ def admin_users():
     return render_template("admin_users.html", user=user, members=members)
 
 
+@app.route("/admin/users/<int:member_id>/delete", methods=["POST"])
+def delete_member(member_id):
+    admin = current_user()
+    if admin is None:
+        return redirect(url_for("login"))
+    if not email_is_admin(admin["email"]):
+        abort(403)
+    if not valid_csrf():
+        flash("That form has expired. Please try again.", "error")
+        return redirect(url_for("admin_users"))
+    if member_id == admin["id"]:
+        flash("You can't delete the admin account you're using.", "error")
+        return redirect(url_for("admin_users"))
+
+    with get_db() as connection:
+        member = connection.execute(
+            "SELECT id, display_name, username, profile_image_filename FROM users WHERE id = ?",
+            (member_id,),
+        ).fetchone()
+        if member is None:
+            flash("That member no longer exists.", "error")
+            return redirect(url_for("admin_users"))
+        media_rows = connection.execute(
+            "SELECT media_filename FROM posts WHERE user_id = ? AND media_filename IS NOT NULL",
+            (member_id,),
+        ).fetchall()
+        media_files = {row["media_filename"] for row in media_rows}
+        if member["profile_image_filename"]:
+            media_files.add(member["profile_image_filename"])
+        connection.execute("DELETE FROM users WHERE id = ?", (member_id,))
+
+    for filename in media_files:
+        try:
+            delete_uploaded_file(filename)
+        except Exception:
+            app.logger.exception("Could not remove media for deleted member %s", member_id)
+
+    flash(f"Deleted {member['display_name']} (@{member['username']}) and their app data.", "success")
+    return redirect(url_for("admin_users"))
+
+
 @app.route("/notifications")
 def notification_center():
     user = current_user()
