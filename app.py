@@ -381,13 +381,24 @@ def csrf_token():
 app.jinja_env.globals["csrf_token"] = csrf_token
 
 
+def email_is_admin(email):
+    configured_email = os.environ.get("ADMIN_EMAIL", "").strip().casefold()
+    member_email = str(email or "").strip().casefold()
+    return bool(configured_email and member_email and hmac.compare_digest(configured_email, member_email))
+
+
 @app.context_processor
 def inject_notification_count():
     user_id = session.get("user_id")
     unread_count = 0
     unread_message_count = 0
+    is_admin = False
     if user_id is not None:
         with get_db() as connection:
+            admin_row = connection.execute(
+                "SELECT email FROM users WHERE id = ?", (user_id,)
+            ).fetchone()
+            is_admin = bool(admin_row and email_is_admin(admin_row["email"]))
             row = connection.execute(
                 "SELECT COUNT(*) AS total FROM notifications WHERE recipient_id = ? AND read_at IS NULL",
                 (user_id,),
@@ -402,6 +413,7 @@ def inject_notification_count():
             ).fetchone()
             unread_message_count = message_row["total"]
     return {
+        "is_admin": is_admin,
         "unread_notification_count": unread_count,
         "unread_message_count": unread_message_count,
         "max_post_upload_mb": MAX_MEDIA_UPLOAD_BYTES // (1024 * 1024),
@@ -780,6 +792,23 @@ def people_directory():
             ).fetchall()
 
     return render_template("people.html", user=viewer, members=members, query=query)
+
+
+@app.route("/admin/users")
+def admin_users():
+    user = current_user()
+    if user is None:
+        return redirect(url_for("login"))
+    if not email_is_admin(user["email"]):
+        abort(403)
+
+    with get_db() as connection:
+        members = connection.execute(
+            """SELECT id, display_name, username, email, created_at
+               FROM users ORDER BY created_at DESC, id DESC"""
+        ).fetchall()
+
+    return render_template("admin_users.html", user=user, members=members)
 
 
 @app.route("/notifications")
