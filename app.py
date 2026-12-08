@@ -1,4 +1,6 @@
 import hmac
+import io
+import mimetypes
 import os
 import re
 import secrets
@@ -16,6 +18,7 @@ from flask import (
     redirect,
     render_template,
     request,
+    send_file,
     send_from_directory,
     session,
     url_for,
@@ -31,12 +34,25 @@ app.config.update(
     SESSION_COOKIE_HTTPONLY=True,
     SESSION_COOKIE_SAMESITE="Lax",
     SESSION_COOKIE_SECURE=os.environ.get("FLASK_HTTPS", "").lower() in {"1", "true", "yes"},
-    MAX_CONTENT_LENGTH=80 * 1024 * 1024,
+    MAX_CONTENT_LENGTH=4 * 1024 * 1024 if os.environ.get("VERCEL") else 80 * 1024 * 1024,
 )
 
 INSTANCE_DIR = Path(app.instance_path)
 DATABASE = INSTANCE_DIR / "users.sqlite3"
 UPLOAD_DIR = INSTANCE_DIR / "uploads"
+IS_VERCEL = bool(os.environ.get("VERCEL"))
+DATABASE_URL = (
+    os.environ.get("DATABASE_URL")
+    or os.environ.get("POSTGRES_URL")
+    or os.environ.get("POSTGRES_PRISMA_URL")
+    or os.environ.get("NEON_DATABASE_URL")
+    or os.environ.get("POSTGRES_URL_NON_POOLING")
+)
+USE_POSTGRES = bool(DATABASE_URL)
+USE_REMOTE_MEDIA = IS_VERCEL or bool(
+    os.environ.get("BLOB_STORE_ID") or os.environ.get("BLOB_READ_WRITE_TOKEN")
+)
+MAX_MEDIA_UPLOAD_BYTES = 4 * 1024 * 1024 if IS_VERCEL else 80 * 1024 * 1024
 USERNAME_PATTERN = re.compile(r"^[a-z0-9_]{3,20}$")
 EMAIL_PATTERN = re.compile(r"^[^\s@]+@[^\s@]+\.[^\s@]+$")
 IMAGE_EXTENSIONS = {".jpg", ".jpeg", ".png", ".gif", ".webp"}
@@ -44,21 +60,84 @@ VIDEO_EXTENSIONS = {".mp4", ".webm"}
 ALLOWED_MEDIA_EXTENSIONS = IMAGE_EXTENSIONS | VIDEO_EXTENSIONS
 
 
+class DatabaseConnection:
+    """Small adapter that lets the app keep SQLite locally and use Postgres on Vercel."""
+
+    def __init__(self, connection, is_postgres):
+        self.connection = connection
+        self.is_postgres = is_postgres
+
+    def execute(self, statement, parameters=()):
+        if not self.is_postgres:
+            return self.connection.execute(statement, parameters)
+
+        ignore_conflicts = bool(
+            re.match(r"\s*INSERT\s+OR\s+IGNORE\s+INTO\b", statement, flags=re.IGNORECASE)
+        )
+        statement = re.sub(
+            r"\bINSERT\s+OR\s+IGNORE\s+INTO\b",
+            "INSERT INTO",
+            statement,
+            flags=re.IGNORECASE,
+        )
+        statement = re.sub(r"\s+COLLATE\s+NOCASE\b", "", statement, flags=re.IGNORECASE)
+        statement = re.sub(
+            r"instr\(\s*lower\(([^)]+)\)\s*,\s*lower\(\?\)\s*\)\s*>\s*0",
+            r"POSITION(LOWER(?) IN LOWER(\1)) > 0",
+            statement,
+            flags=re.IGNORECASE,
+        )
+        statement = statement.replace("?", "%s")
+        if ignore_conflicts:
+            statement = statement.rstrip().rstrip(";") + " ON CONFLICT DO NOTHING"
+        return self.connection.execute(statement, parameters)
+
+
 @contextmanager
 def get_db():
-    """Open a short-lived SQLite connection and close it after the request."""
-    INSTANCE_DIR.mkdir(parents=True, exist_ok=True)
-    connection = sqlite3.connect(DATABASE)
-    connection.row_factory = sqlite3.Row
-    connection.execute("PRAGMA foreign_keys = ON")
+    """Open a short-lived connection to Postgres in production or SQLite locally."""
+    if USE_POSTGRES:
+        import psycopg
+        from psycopg.rows import dict_row
+
+        connection = psycopg.connect(DATABASE_URL, row_factory=dict_row)
+        database = DatabaseConnection(connection, is_postgres=True)
+    else:
+        if IS_VERCEL:
+            raise RuntimeError(
+                "Connect a Postgres database to this Vercel project and set its database URL."
+            )
+        INSTANCE_DIR.mkdir(parents=True, exist_ok=True)
+        connection = sqlite3.connect(DATABASE)
+        connection.row_factory = sqlite3.Row
+        connection.execute("PRAGMA foreign_keys = ON")
+        database = DatabaseConnection(connection, is_postgres=False)
     try:
         with connection:
-            yield connection
+            yield database
     finally:
         connection.close()
 
 
-def init_db():
+def insert_id(connection, statement, parameters):
+    """Insert a row and return its generated id on either database backend."""
+    if connection.is_postgres:
+        cursor = connection.execute(statement.rstrip().rstrip(";") + " RETURNING id", parameters)
+        return cursor.fetchone()["id"]
+    return connection.execute(statement, parameters).lastrowid
+
+
+def is_integrity_error(error):
+    if isinstance(error, sqlite3.IntegrityError):
+        return True
+    if USE_POSTGRES:
+        import psycopg
+
+        return isinstance(error, psycopg.IntegrityError)
+    return False
+
+
+def init_sqlite_db():
     with get_db() as connection:
         connection.execute(
             """
@@ -176,6 +255,117 @@ def init_db():
         )
 
 
+def init_postgres_db():
+    with get_db() as connection:
+        connection.execute(
+            """CREATE TABLE IF NOT EXISTS users (
+                id BIGSERIAL PRIMARY KEY,
+                display_name TEXT NOT NULL,
+                username TEXT NOT NULL UNIQUE,
+                email TEXT NOT NULL UNIQUE,
+                password_hash TEXT NOT NULL,
+                created_at TEXT NOT NULL,
+                profile_image_filename TEXT
+            )"""
+        )
+        connection.execute(
+            "ALTER TABLE users ADD COLUMN IF NOT EXISTS profile_image_filename TEXT"
+        )
+        connection.execute(
+            """CREATE TABLE IF NOT EXISTS posts (
+                id BIGSERIAL PRIMARY KEY,
+                user_id BIGINT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+                caption TEXT NOT NULL DEFAULT '',
+                media_filename TEXT,
+                media_original_name TEXT,
+                media_kind TEXT,
+                created_at TEXT NOT NULL
+            )"""
+        )
+        connection.execute(
+            """CREATE TABLE IF NOT EXISTS post_likes (
+                post_id BIGINT NOT NULL REFERENCES posts(id) ON DELETE CASCADE,
+                user_id BIGINT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+                created_at TEXT NOT NULL,
+                PRIMARY KEY (post_id, user_id)
+            )"""
+        )
+        connection.execute(
+            """CREATE TABLE IF NOT EXISTS comments (
+                id BIGSERIAL PRIMARY KEY,
+                post_id BIGINT NOT NULL REFERENCES posts(id) ON DELETE CASCADE,
+                user_id BIGINT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+                body TEXT NOT NULL,
+                created_at TEXT NOT NULL
+            )"""
+        )
+        connection.execute(
+            """CREATE TABLE IF NOT EXISTS follows (
+                follower_id BIGINT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+                followed_id BIGINT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+                created_at TEXT NOT NULL,
+                PRIMARY KEY (follower_id, followed_id),
+                CHECK (follower_id != followed_id)
+            )"""
+        )
+        connection.execute(
+            """CREATE TABLE IF NOT EXISTS notifications (
+                id BIGSERIAL PRIMARY KEY,
+                recipient_id BIGINT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+                actor_id BIGINT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+                event_type TEXT NOT NULL CHECK (event_type IN ('like', 'comment', 'follow')),
+                post_id BIGINT REFERENCES posts(id) ON DELETE CASCADE,
+                comment_id BIGINT REFERENCES comments(id) ON DELETE CASCADE,
+                created_at TEXT NOT NULL,
+                read_at TEXT
+            )"""
+        )
+        connection.execute(
+            """CREATE TABLE IF NOT EXISTS conversations (
+                id BIGSERIAL PRIMARY KEY,
+                user_one_id BIGINT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+                user_two_id BIGINT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+                created_at TEXT NOT NULL,
+                updated_at TEXT NOT NULL,
+                UNIQUE (user_one_id, user_two_id),
+                CHECK (user_one_id < user_two_id)
+            )"""
+        )
+        connection.execute(
+            """CREATE TABLE IF NOT EXISTS direct_messages (
+                id BIGSERIAL PRIMARY KEY,
+                conversation_id BIGINT NOT NULL REFERENCES conversations(id) ON DELETE CASCADE,
+                sender_id BIGINT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+                body TEXT NOT NULL,
+                created_at TEXT NOT NULL,
+                read_at TEXT
+            )"""
+        )
+        connection.execute("CREATE INDEX IF NOT EXISTS posts_created_at_idx ON posts(created_at)")
+        connection.execute("CREATE INDEX IF NOT EXISTS comments_post_id_idx ON comments(post_id)")
+        connection.execute("CREATE INDEX IF NOT EXISTS follows_followed_id_idx ON follows(followed_id)")
+        connection.execute(
+            "CREATE INDEX IF NOT EXISTS notifications_recipient_idx ON notifications(recipient_id, created_at)"
+        )
+        connection.execute(
+            "CREATE INDEX IF NOT EXISTS conversations_updated_at_idx ON conversations(updated_at)"
+        )
+        connection.execute(
+            "CREATE INDEX IF NOT EXISTS direct_messages_conversation_idx ON direct_messages(conversation_id, id)"
+        )
+
+
+def init_db():
+    if USE_POSTGRES:
+        init_postgres_db()
+    else:
+        if IS_VERCEL:
+            raise RuntimeError(
+                "Connect a Postgres database to this Vercel project and set its database URL."
+            )
+        init_sqlite_db()
+
+
 # Also initialize when started with `flask --app app run`.
 init_db()
 
@@ -214,6 +404,8 @@ def inject_notification_count():
     return {
         "unread_notification_count": unread_count,
         "unread_message_count": unread_message_count,
+        "max_post_upload_mb": MAX_MEDIA_UPLOAD_BYTES // (1024 * 1024),
+        "max_profile_upload_mb": min(8 * 1024 * 1024, MAX_MEDIA_UPLOAD_BYTES) // (1024 * 1024),
     }
 
 
@@ -293,6 +485,67 @@ def detect_media_kind(upload, extension):
     return None
 
 
+def save_uploaded_file(upload, filename):
+    """Save uploads locally in development or to a private Blob store on Vercel."""
+    if USE_REMOTE_MEDIA:
+        from vercel.blob import sync as blob
+
+        upload.stream.seek(0)
+        content = upload.stream.read()
+        content_type = mimetypes.guess_type(filename)[0] or "application/octet-stream"
+        blob.put_blob(filename, content, access="private", content_type=content_type)
+        return filename
+
+    UPLOAD_DIR.mkdir(parents=True, exist_ok=True)
+    upload.stream.seek(0)
+    upload.save(UPLOAD_DIR / filename)
+    return filename
+
+
+def delete_uploaded_file(filename):
+    if not filename:
+        return
+    if USE_REMOTE_MEDIA:
+        from vercel.blob import sync as blob
+
+        blob.delete_blob(filename)
+        return
+    saved_path = UPLOAD_DIR / filename
+    if saved_path.exists():
+        saved_path.unlink()
+
+
+def send_uploaded_file(filename, as_attachment=False, download_name=None):
+    if USE_REMOTE_MEDIA:
+        from vercel.blob import sync as blob
+
+        result = blob.get_blob(filename, access="private")
+        response = send_file(
+            io.BytesIO(result.body),
+            mimetype=result.metadata.content_type or mimetypes.guess_type(filename)[0],
+            as_attachment=as_attachment,
+            download_name=download_name or Path(filename).name,
+            conditional=True,
+        )
+    else:
+        response = send_from_directory(
+            UPLOAD_DIR,
+            filename,
+            as_attachment=as_attachment,
+            download_name=download_name or filename,
+            conditional=True,
+        )
+    response.headers["X-Content-Type-Options"] = "nosniff"
+    return response
+
+
+def get_upload_size(upload):
+    upload.stream.seek(0, os.SEEK_END)
+    size = upload.stream.tell()
+    upload.stream.seek(0)
+    return size
+
+
 @app.route("/")
 def index():
     if session.get("user_id"):
@@ -361,7 +614,8 @@ def register():
         else:
             try:
                 with get_db() as connection:
-                    cursor = connection.execute(
+                    user_id = insert_id(
+                        connection,
                         """INSERT INTO users (display_name, username, email, password_hash, created_at)
                            VALUES (?, ?, ?, ?, ?)""",
                         (
@@ -372,8 +626,9 @@ def register():
                             datetime.now(timezone.utc).isoformat(),
                         ),
                     )
-                    user_id = cursor.lastrowid
-            except sqlite3.IntegrityError:
+            except Exception as error:
+                if not is_integrity_error(error):
+                    raise
                 flash("That email or username is already in use. Try signing in instead.", "error")
             else:
                 session.clear()
@@ -436,7 +691,7 @@ def profile_page(username):
     with get_db() as connection:
         profile_user = connection.execute(
             """SELECT id, display_name, username, profile_image_filename
-               FROM users WHERE username = ? COLLATE NOCASE""",
+               FROM users WHERE lower(username) = lower(?)""",
             (username,),
         ).fetchone()
         if profile_user is None:
@@ -791,17 +1046,20 @@ def update_profile_picture():
         flash("Choose a JPG, PNG, GIF, or WebP photo.", "error")
         return redirect(url_for("profile_page", username=user["username"]))
 
-    upload.stream.seek(0, os.SEEK_END)
-    upload_size = upload.stream.tell()
-    upload.stream.seek(0)
-    if upload_size > 8 * 1024 * 1024:
-        flash("Profile photos must be 8 MB or smaller.", "error")
+    upload_size = get_upload_size(upload)
+    profile_limit = min(8 * 1024 * 1024, MAX_MEDIA_UPLOAD_BYTES)
+    if upload_size > profile_limit:
+        flash(f"Profile photos must be {profile_limit // (1024 * 1024)} MB or smaller.", "error")
         return redirect(url_for("profile_page", username=user["username"]))
 
     new_filename = f"{uuid.uuid4().hex}{extension}"
-    UPLOAD_DIR.mkdir(parents=True, exist_ok=True)
-    saved_path = UPLOAD_DIR / new_filename
-    upload.save(saved_path)
+    try:
+        save_uploaded_file(upload, new_filename)
+    except Exception:
+        app.logger.exception("Could not store profile photo")
+        flash("Photo storage is unavailable. Please try again later.", "error")
+        return redirect(url_for("profile_page", username=user["username"]))
+
     old_filename = user["profile_image_filename"]
     try:
         with get_db() as connection:
@@ -810,14 +1068,17 @@ def update_profile_picture():
                 (new_filename, user["id"]),
             )
     except Exception:
-        if saved_path.exists():
-            saved_path.unlink()
+        try:
+            delete_uploaded_file(new_filename)
+        except Exception:
+            app.logger.exception("Could not remove an unreferenced profile photo")
         raise
 
     if old_filename:
-        old_path = UPLOAD_DIR / old_filename
-        if old_path.exists():
-            old_path.unlink()
+        try:
+            delete_uploaded_file(old_filename)
+        except Exception:
+            app.logger.exception("Could not remove the previous profile photo")
     flash("Your profile photo has been updated.", "success")
     return redirect(url_for("profile_page", username=user["username"]))
 
@@ -837,9 +1098,10 @@ def remove_profile_picture():
             "UPDATE users SET profile_image_filename = NULL WHERE id = ?", (user["id"],)
         )
     if old_filename:
-        old_path = UPLOAD_DIR / old_filename
-        if old_path.exists():
-            old_path.unlink()
+        try:
+            delete_uploaded_file(old_filename)
+        except Exception:
+            app.logger.exception("Could not remove the profile photo")
     flash("Your profile photo has been removed.", "success")
     return redirect(url_for("profile_page", username=user["username"]))
 
@@ -854,9 +1116,7 @@ def serve_avatar(filename):
         ).fetchone()
     if avatar is None:
         abort(404)
-    response = send_from_directory(UPLOAD_DIR, filename, conditional=True)
-    response.headers["X-Content-Type-Options"] = "nosniff"
-    return response
+    return send_uploaded_file(filename)
 
 
 @app.route("/posts", methods=["POST"])
@@ -882,7 +1142,6 @@ def create_post():
     media_filename = None
     original_name = None
     media_kind = None
-    saved_path = None
     if has_upload:
         extension = Path(upload.filename).suffix.lower()
         if extension not in ALLOWED_MEDIA_EXTENSIONS:
@@ -893,11 +1152,19 @@ def create_post():
             flash("That file does not look like a supported photo or video.", "error")
             return redirect(url_for("home"))
 
+        if get_upload_size(upload) > MAX_MEDIA_UPLOAD_BYTES:
+            limit_mb = MAX_MEDIA_UPLOAD_BYTES // (1024 * 1024)
+            flash(f"Uploads must be {limit_mb} MB or smaller on this host.", "error")
+            return redirect(url_for("home"))
+
         original_name = secure_filename(upload.filename) or f"post{extension}"
         media_filename = f"{uuid.uuid4().hex}{extension}"
-        UPLOAD_DIR.mkdir(parents=True, exist_ok=True)
-        saved_path = UPLOAD_DIR / media_filename
-        upload.save(saved_path)
+        try:
+            save_uploaded_file(upload, media_filename)
+        except Exception:
+            app.logger.exception("Could not store post media")
+            flash("Media storage is unavailable. Please try again later.", "error")
+            return redirect(url_for("home"))
 
     try:
         with get_db() as connection:
@@ -911,8 +1178,11 @@ def create_post():
                 ),
             )
     except Exception:
-        if saved_path is not None and saved_path.exists():
-            saved_path.unlink()
+        if media_filename is not None:
+            try:
+                delete_uploaded_file(media_filename)
+            except Exception:
+                app.logger.exception("Could not remove unreferenced post media")
         raise
 
     flash("Your post is up. ✨", "success")
@@ -977,7 +1247,8 @@ def add_comment(post_id):
         post = connection.execute("SELECT id, user_id FROM posts WHERE id = ?", (post_id,)).fetchone()
         if post is None:
             abort(404)
-        cursor = connection.execute(
+        comment_id = insert_id(
+            connection,
             "INSERT INTO comments (post_id, user_id, body, created_at) VALUES (?, ?, ?, ?)",
             (post_id, user["id"], body, datetime.now(timezone.utc).isoformat()),
         )
@@ -987,7 +1258,7 @@ def add_comment(post_id):
             user["id"],
             "comment",
             post_id=post_id,
-            comment_id=cursor.lastrowid,
+            comment_id=comment_id,
         )
     return redirect(url_for("home"))
 
@@ -1003,15 +1274,11 @@ def send_post_media(filename, as_attachment):
     if media is None:
         abort(404)
 
-    response = send_from_directory(
-        UPLOAD_DIR,
+    return send_uploaded_file(
         media["media_filename"],
         as_attachment=as_attachment,
         download_name=media["media_original_name"] or media["media_filename"],
-        conditional=True,
     )
-    response.headers["X-Content-Type-Options"] = "nosniff"
-    return response
 
 
 @app.route("/media/<filename>")
@@ -1036,7 +1303,10 @@ def logout():
 
 @app.errorhandler(413)
 def upload_too_large(_error):
-    flash("That file is too large. Videos must be under 80 MB.", "error")
+    flash(
+        f"That file is too large. Uploads must be under {MAX_MEDIA_UPLOAD_BYTES // (1024 * 1024)} MB.",
+        "error",
+    )
     return redirect(url_for("home"))
 
 

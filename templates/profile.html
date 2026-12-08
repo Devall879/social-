@@ -108,7 +108,7 @@
               <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
               <input class="sr-only" id="avatar-file" name="avatar" type="file" accept="image/png,image/jpeg,image/gif,image/webp" required>
               <label class="choose-photo-button" for="avatar-file">Choose photo</label>
-              <span class="avatar-filename" id="avatar-filename">JPG, PNG, GIF, or WebP · up to 8 MB</span>
+              <span class="avatar-filename" id="avatar-filename">JPG, PNG, GIF, or WebP · up to {{ max_profile_upload_mb }} MB</span>
               <button class="save-photo-button" type="submit">Save photo</button>
             </form>
             {% if profile_user.profile_image_filename %}
@@ -189,7 +189,7 @@
       avatarInput.addEventListener('change', () => {
         avatarFilename.textContent = avatarInput.files.length
           ? avatarInput.files[0].name
-          : 'JPG, PNG, GIF, or WebP · up to 8 MB';
+          : 'JPG, PNG, GIF, or WebP · up to {{ max_profile_upload_mb }} MB';
       });
     }
   </script>

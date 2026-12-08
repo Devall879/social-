@@ -96,7 +96,7 @@
             <div class="upload-tools">
               <label class="upload-button" for="media"><span aria-hidden="true">▧</span><span>Photo or video</span></label>
               <input class="sr-only" id="media" name="media" type="file" accept="image/png,image/jpeg,image/gif,image/webp,video/mp4,video/webm">
-              <span class="upload-filename" id="upload-filename">Up to 80 MB</span>
+              <span class="upload-filename" id="upload-filename">Up to {{ max_post_upload_mb }} MB</span>
             </div>
             <button class="share-button" type="submit">Share post <span aria-hidden="true">↗</span></button>
           </div>
@@ -208,7 +208,7 @@
     const mediaInput = document.getElementById('media');
     const filenameLabel = document.getElementById('upload-filename');
     mediaInput.addEventListener('change', () => {
-      filenameLabel.textContent = mediaInput.files.length ? mediaInput.files[0].name : 'Up to 80 MB';
+      filenameLabel.textContent = mediaInput.files.length ? mediaInput.files[0].name : 'Up to {{ max_post_upload_mb }} MB';
       filenameLabel.classList.toggle('has-file', mediaInput.files.length > 0);
     });
   </script>
