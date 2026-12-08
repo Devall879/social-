@@ -74,6 +74,7 @@
         <a class="nav-item" href="#share"><span class="nav-icon nav-create" aria-hidden="true"><i class="fa-icon fa-solid fa-plus" aria-hidden="true"></i></span>Share a moment</a>
         <a class="nav-item" href="{{ url_for('people_directory') }}"><span class="nav-icon" aria-hidden="true"><i class="fa-icon fa-solid fa-magnifying-glass" aria-hidden="true"></i></span>Find people</a>
         <a class="nav-item" href="{{ url_for('messages') }}"><span class="nav-icon" aria-hidden="true"><i class="fa-icon fa-regular fa-comment" aria-hidden="true"></i></span>Messages{% if unread_message_count %}<span class="nav-unread-count">{{ unread_message_count }}</span>{% endif %}</a>
+        {% if is_admin %}<a class="nav-item" href="{{ url_for('admin_users') }}"><span class="nav-icon" aria-hidden="true"><i class="fa-icon fa-solid fa-user-shield" aria-hidden="true"></i></span>Admin users</a>{% endif %}
         <a class="nav-item" href="{{ url_for('profile_page', username=user.username) }}"><span class="nav-icon" aria-hidden="true"><i class="fa-icon fa-solid fa-circle-user" aria-hidden="true"></i></span>Your profile</a>
       </nav>
       <div class="sidebar-note">
@@ -87,7 +88,10 @@
     <main class="feed-main">
       <div class="feed-title-row">
         <div><p class="feed-kicker">YOUR COMMUNITY</p><h1>Home feed<span>.</span></h1></div>
-        <span class="community-pill"><span aria-hidden="true"><i class="fa-icon fa-solid fa-star" aria-hidden="true"></i></span> made for sharing</span>
+        <div class="feed-title-actions">
+          <span class="community-pill"><span aria-hidden="true"><i class="fa-icon fa-solid fa-star" aria-hidden="true"></i></span> made for sharing</span>
+          {% if is_admin %}<a class="admin-feed-link" href="{{ url_for('admin_users') }}"><i class="fa-icon fa-solid fa-user-shield" aria-hidden="true"></i> Admin users</a>{% endif %}
+        </div>
       </div>
 
       <section class="composer-card" id="share" aria-labelledby="composer-title">

@@ -44,10 +44,12 @@
 
 .feed-main { min-width: 0; }
 .feed-title-row { display: flex; justify-content: space-between; align-items: end; margin: 2px 1px 19px; }
+.feed-title-actions { display: flex; align-items: center; gap: 8px; }
 .feed-kicker { margin: 0 0 7px; color: #8b689f; font-size: 9px; font-weight: 700; letter-spacing: 1.3px; }
 .feed-title-row h1 { margin: 0; color: #332d38; font: 700 28px/1.15 'Manrope', 'Segoe UI', sans-serif; letter-spacing: -1.2px; }
 .feed-title-row h1 span { color: #a784bf; }
 .community-pill { display: flex; align-items: center; gap: 6px; margin-bottom: 3px; padding: 7px 9px; border: 1px solid #e8e2ea; border-radius: 99px; color: #867b8b; background: rgba(255,255,255,.6); font-size: 9px; }.community-pill span { color: #9b7db0; }
+.admin-feed-link { display: inline-flex; align-items: center; gap: 6px; margin-bottom: 3px; padding: 7px 9px; border: 1px solid #e7dfec; border-radius: 99px; color: #704d8d; background: #fff; text-decoration: none; font-size: 9px; font-weight: 700; white-space: nowrap; }.admin-feed-link:hover { border-color: #cbb8da; background: #f8f4fa; }
 
 .composer-card, .post-card, .empty-feed, .right-card { border: 1px solid #ebe7e9; border-radius: 12px; background: var(--feed-card); box-shadow: 0 5px 18px rgba(44,32,52,.025); }
 .composer-card { margin-bottom: 27px; padding: 17px 18px 15px; scroll-margin-top: 90px; }

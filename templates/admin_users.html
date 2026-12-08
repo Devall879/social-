@@ -1,0 +1,67 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#f7f5f2">
+  <title>Admin users · gather</title>
+  <link rel="stylesheet" href="{{ url_for('static', filename='auth.css') }}">
+  <link rel="stylesheet" href="{{ url_for('static', filename='feed.css') }}">
+  <link rel="stylesheet" href="{{ url_for('static', filename='admin.css') }}">
+</head>
+<body class="feed-page admin-page">
+  <header class="feed-header">
+    <a class="brand brand-dark" href="{{ url_for('home') }}" aria-label="gather home">
+      <span class="brand-mark" aria-hidden="true"><span></span><span></span><span></span><span></span></span>
+      <span>gather</span>
+    </a>
+    <div class="header-message"><span class="header-spark" aria-hidden="true"><i class="fa-icon fa-solid fa-user-shield" aria-hidden="true"></i></span> private admin area</div>
+    <div class="header-account">
+      <a class="header-find-people" href="{{ url_for('home') }}">Home <span aria-hidden="true"><i class="fa-icon fa-solid fa-house" aria-hidden="true"></i></span></a>
+      <span class="header-username">{{ user.username }}</span>
+      <form method="post" action="{{ url_for('logout') }}">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        <button class="header-logout" type="submit">Log out</button>
+      </form>
+    </div>
+  </header>
+
+  <main class="admin-layout">
+    <a class="admin-back-link" href="{{ url_for('home') }}"><i class="fa-icon fa-solid fa-arrow-left" aria-hidden="true"></i> Back to your feed</a>
+    <section class="admin-hero">
+      <div>
+        <p class="profile-eyebrow">ADMIN DASHBOARD</p>
+        <h1>Your community<span>.</span></h1>
+        <p>See who has joined gather, with the newest accounts at the top.</p>
+      </div>
+      <div class="admin-total"><strong>{{ members|length }}</strong><span>registered members</span></div>
+    </section>
+
+    <section class="admin-panel" aria-labelledby="members-heading">
+      <div class="admin-panel-heading">
+        <div><h2 id="members-heading">Member list</h2><p>Account details and join dates.</p></div>
+        <span><i class="fa-icon fa-solid fa-users" aria-hidden="true"></i> {{ members|length }} total</span>
+      </div>
+      {% if members %}
+        <div class="admin-table-wrap">
+          <table class="admin-users-table">
+            <thead><tr><th scope="col">Member</th><th scope="col">Email</th><th scope="col">Joined</th></tr></thead>
+            <tbody>
+              {% for member in members %}
+                <tr>
+                  <td data-label="Member"><strong>{{ member.display_name }}</strong><span>@{{ member.username }}</span></td>
+                  <td data-label="Email">{{ member.email }}</td>
+                  <td data-label="Joined"><time datetime="{{ member.created_at }}">{{ member.created_at[:10] }}</time></td>
+                </tr>
+              {% endfor %}
+            </tbody>
+          </table>
+        </div>
+      {% else %}
+        <p class="admin-empty">No accounts have joined yet.</p>
+      {% endif %}
+    </section>
+    <p class="admin-privacy-note">This page is only available to the configured admin email.</p>
+  </main>
+</body>
+</html>
