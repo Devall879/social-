@@ -1,14 +1,17 @@
 import hmac
 import io
+import json
 import mimetypes
 import os
 import re
 import secrets
 import sqlite3
 import uuid
+from base64 import urlsafe_b64encode
 from contextlib import contextmanager
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 from pathlib import Path
+from urllib.parse import urlparse
 
 from flask import (
     Flask,
@@ -172,6 +175,34 @@ def init_sqlite_db():
         )
         connection.execute(
             """
+            CREATE TABLE IF NOT EXISTS stories (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+                media_filename TEXT NOT NULL,
+                media_kind TEXT NOT NULL CHECK (media_kind IN ('image', 'video')),
+                caption TEXT NOT NULL DEFAULT '',
+                created_at TEXT NOT NULL
+            )
+            """
+        )
+        connection.execute(
+            """CREATE TABLE IF NOT EXISTS push_subscriptions (
+                endpoint TEXT PRIMARY KEY,
+                user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+                p256dh TEXT NOT NULL,
+                auth TEXT NOT NULL,
+                created_at TEXT NOT NULL
+            )"""
+        )
+        connection.execute(
+            """CREATE TABLE IF NOT EXISTS push_settings (
+                id INTEGER PRIMARY KEY CHECK (id = 1),
+                public_key TEXT NOT NULL,
+                private_key TEXT NOT NULL
+            )"""
+        )
+        connection.execute(
+            """
             CREATE TABLE IF NOT EXISTS post_likes (
                 post_id INTEGER NOT NULL REFERENCES posts(id) ON DELETE CASCADE,
                 user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
@@ -242,6 +273,8 @@ def init_sqlite_db():
             """
         )
         connection.execute("CREATE INDEX IF NOT EXISTS posts_created_at_idx ON posts(created_at)")
+        connection.execute("CREATE INDEX IF NOT EXISTS stories_created_at_idx ON stories(created_at)")
+        connection.execute("CREATE INDEX IF NOT EXISTS push_subscriptions_user_idx ON push_subscriptions(user_id)")
         connection.execute("CREATE INDEX IF NOT EXISTS comments_post_id_idx ON comments(post_id)")
         connection.execute("CREATE INDEX IF NOT EXISTS follows_followed_id_idx ON follows(followed_id)")
         connection.execute(
@@ -280,6 +313,32 @@ def init_postgres_db():
                 media_original_name TEXT,
                 media_kind TEXT,
                 created_at TEXT NOT NULL
+            )"""
+        )
+        connection.execute(
+            """CREATE TABLE IF NOT EXISTS stories (
+                id BIGSERIAL PRIMARY KEY,
+                user_id BIGINT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+                media_filename TEXT NOT NULL,
+                media_kind TEXT NOT NULL CHECK (media_kind IN ('image', 'video')),
+                caption TEXT NOT NULL DEFAULT '',
+                created_at TEXT NOT NULL
+            )"""
+        )
+        connection.execute(
+            """CREATE TABLE IF NOT EXISTS push_subscriptions (
+                endpoint TEXT PRIMARY KEY,
+                user_id BIGINT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+                p256dh TEXT NOT NULL,
+                auth TEXT NOT NULL,
+                created_at TEXT NOT NULL
+            )"""
+        )
+        connection.execute(
+            """CREATE TABLE IF NOT EXISTS push_settings (
+                id SMALLINT PRIMARY KEY CHECK (id = 1),
+                public_key TEXT NOT NULL,
+                private_key TEXT NOT NULL
             )"""
         )
         connection.execute(
@@ -342,6 +401,8 @@ def init_postgres_db():
             )"""
         )
         connection.execute("CREATE INDEX IF NOT EXISTS posts_created_at_idx ON posts(created_at)")
+        connection.execute("CREATE INDEX IF NOT EXISTS stories_created_at_idx ON stories(created_at)")
+        connection.execute("CREATE INDEX IF NOT EXISTS push_subscriptions_user_idx ON push_subscriptions(user_id)")
         connection.execute("CREATE INDEX IF NOT EXISTS comments_post_id_idx ON comments(post_id)")
         connection.execute("CREATE INDEX IF NOT EXISTS follows_followed_id_idx ON follows(followed_id)")
         connection.execute(
@@ -422,7 +483,12 @@ def inject_notification_count():
 
 
 def valid_csrf():
-    submitted = request.form.get("csrf_token", "")
+    submitted = request.headers.get("X-CSRF-Token", "")
+    if not submitted and request.is_json:
+        payload = request.get_json(silent=True) or {}
+        submitted = payload.get("csrf_token", "")
+    if not submitted:
+        submitted = request.form.get("csrf_token", "")
     expected = session.get("csrf_token", "")
     return bool(submitted and expected and hmac.compare_digest(submitted, expected))
 
@@ -457,6 +523,102 @@ def create_notification(connection, recipient_id, actor_id, event_type, post_id=
             datetime.now(timezone.utc).isoformat(),
         ),
     )
+
+
+def get_vapid_keys():
+    configured_public = os.environ.get("VAPID_PUBLIC_KEY", "").strip()
+    configured_private = os.environ.get("VAPID_PRIVATE_KEY", "").strip()
+    if configured_public and configured_private:
+        if configured_private.startswith("-----BEGIN"):
+            configured_private = "".join(configured_private.splitlines()[1:-1])
+        return configured_public, configured_private
+
+    with get_db() as connection:
+        settings = connection.execute(
+            "SELECT public_key, private_key FROM push_settings WHERE id = 1"
+        ).fetchone()
+    if settings:
+        return settings["public_key"], settings["private_key"]
+
+    from cryptography.hazmat.primitives import serialization
+    from cryptography.hazmat.primitives.asymmetric import ec
+
+    private_key = ec.generate_private_key(ec.SECP256R1())
+    public_bytes = private_key.public_key().public_bytes(
+        serialization.Encoding.X962,
+        serialization.PublicFormat.UncompressedPoint,
+    )
+    private_der = private_key.private_bytes(
+        serialization.Encoding.DER,
+        serialization.PrivateFormat.PKCS8,
+        serialization.NoEncryption(),
+    )
+    public_key = urlsafe_b64encode(public_bytes).decode("ascii").rstrip("=")
+    private_value = urlsafe_b64encode(private_der).decode("ascii").rstrip("=")
+
+    with get_db() as connection:
+        connection.execute(
+            "INSERT OR IGNORE INTO push_settings (id, public_key, private_key) VALUES (1, ?, ?)",
+            (public_key, private_value),
+        )
+        settings = connection.execute(
+            "SELECT public_key, private_key FROM push_settings WHERE id = 1"
+        ).fetchone()
+    return settings["public_key"], settings["private_key"]
+
+
+def send_push_notification(recipient_id, title, body, target_url):
+    try:
+        public_key, private_key = get_vapid_keys()
+        with get_db() as connection:
+            subscriptions = connection.execute(
+                "SELECT endpoint, p256dh, auth FROM push_subscriptions WHERE user_id = ?",
+                (recipient_id,),
+            ).fetchall()
+        if not subscriptions:
+            return
+
+        from pywebpush import WebPushException, webpush
+
+        payload = json.dumps(
+            {"title": title, "body": body, "url": target_url},
+            ensure_ascii=False,
+        )
+        vapid_subject = os.environ.get("VAPID_SUBJECT", "").strip()
+        if not vapid_subject:
+            admin_email = os.environ.get("ADMIN_EMAIL", "").strip()
+            vapid_subject = f"mailto:{admin_email}" if admin_email else "mailto:admin@example.com"
+        for subscription in subscriptions:
+            try:
+                webpush(
+                    subscription_info={
+                        "endpoint": subscription["endpoint"],
+                        "keys": {
+                            "p256dh": subscription["p256dh"],
+                            "auth": subscription["auth"],
+                        },
+                    },
+                    data=payload,
+                    vapid_private_key=private_key,
+                    vapid_claims={"sub": vapid_subject},
+                    ttl=60 * 60 * 24,
+                    timeout=8,
+                )
+            except WebPushException as error:
+                status_code = getattr(error, "status_code", None) or getattr(
+                    getattr(error, "response", None), "status_code", None
+                )
+                app.logger.info("Push delivery failed with status %s", status_code)
+                if status_code in {404, 410}:
+                    with get_db() as connection:
+                        connection.execute(
+                            "DELETE FROM push_subscriptions WHERE endpoint = ?",
+                            (subscription["endpoint"],),
+                        )
+            except Exception:
+                app.logger.exception("Could not send a push notification")
+    except Exception:
+        app.logger.exception("Web push is unavailable")
 
 
 def get_or_create_conversation(connection, first_user_id, second_user_id):
@@ -658,8 +820,57 @@ def home():
     if user is None:
         return redirect(url_for("login"))
     show_login_preloader = session.pop("show_login_preloader", False)
+    vapid_public_key, _ = get_vapid_keys()
 
+    expired_story_media = []
     with get_db() as connection:
+        story_cutoff = (datetime.now(timezone.utc) - timedelta(hours=24)).isoformat()
+        expired_story_media = connection.execute(
+            "SELECT media_filename FROM stories WHERE created_at < ?", (story_cutoff,)
+        ).fetchall()
+        connection.execute("DELETE FROM stories WHERE created_at < ?", (story_cutoff,))
+        story_rows = connection.execute(
+            """SELECT s.id, s.user_id, s.media_filename, s.media_kind, s.caption,
+                      s.created_at, u.display_name, u.username, u.profile_image_filename
+               FROM stories s JOIN users u ON u.id = s.user_id
+               WHERE s.created_at >= ?
+               ORDER BY s.created_at ASC""",
+            (story_cutoff,),
+        ).fetchall()
+        story_groups_by_user = {}
+        for story in story_rows:
+            group = story_groups_by_user.setdefault(
+                story["user_id"],
+                {
+                    "user_id": story["user_id"],
+                    "display_name": story["display_name"],
+                    "username": story["username"],
+                    "profile_image_filename": story["profile_image_filename"],
+                    "items": [],
+                },
+            )
+            group["items"].append(
+                {
+                    "media_url": url_for("view_media", filename=story["media_filename"]),
+                    "media_kind": story["media_kind"],
+                    "caption": story["caption"],
+                    "created_at": story["created_at"],
+                }
+            )
+
+        own_story_group = story_groups_by_user.pop(user["id"], None)
+        story_groups = list(story_groups_by_user.values())
+        if own_story_group:
+            story_groups.insert(0, own_story_group)
+        story_data = []
+        for group in story_groups:
+            group["avatar_url"] = (
+                url_for("serve_avatar", filename=group["profile_image_filename"])
+                if group["profile_image_filename"]
+                else None
+            )
+            story_data.append(group)
+
         post_rows = connection.execute(
             """
             SELECT p.id, p.user_id, p.caption, p.media_filename, p.media_original_name,
@@ -688,6 +899,12 @@ def home():
             for comment in comment_rows:
                 comments_by_post[comment["post_id"]].append(comment)
 
+    for expired_story in expired_story_media:
+        try:
+            delete_uploaded_file(expired_story["media_filename"])
+        except Exception:
+            app.logger.exception("Could not remove expired story media")
+
     posts = []
     for post in post_rows:
         item = dict(post)
@@ -697,6 +914,9 @@ def home():
         "home.html",
         user=user,
         posts=posts,
+        story_groups=story_groups,
+        story_data=story_data,
+        vapid_public_key=vapid_public_key,
         show_login_preloader=show_login_preloader,
     )
 
@@ -900,6 +1120,78 @@ def notification_count_api():
     return response
 
 
+@app.route("/service-worker.js")
+def service_worker():
+    response = send_from_directory(app.static_folder, "service-worker.js", mimetype="application/javascript")
+    response.headers["Service-Worker-Allowed"] = "/"
+    response.headers["Cache-Control"] = "no-cache"
+    return response
+
+
+@app.route("/push/subscribe", methods=["POST"])
+def subscribe_push():
+    user = current_user()
+    if user is None:
+        return jsonify(error="authentication_required"), 401
+    if not valid_csrf():
+        return jsonify(error="invalid_csrf_token"), 400
+
+    data = request.get_json(silent=True) or {}
+    subscription = data.get("subscription") or {}
+    keys = subscription.get("keys") or {}
+    endpoint = str(subscription.get("endpoint") or "").strip()
+    p256dh = str(keys.get("p256dh") or "").strip()
+    auth = str(keys.get("auth") or "").strip()
+    parsed_endpoint = urlparse(endpoint)
+    hostname = (parsed_endpoint.hostname or "").casefold()
+    allowed_push_host = (
+        hostname == "fcm.googleapis.com"
+        or hostname.endswith(".push.services.mozilla.com")
+        or hostname.endswith(".push.apple.com")
+        or hostname.endswith(".notify.windows.com")
+    )
+    if (
+        parsed_endpoint.scheme != "https"
+        or not allowed_push_host
+        or len(endpoint) > 2048
+        or not re.fullmatch(r"[A-Za-z0-9_=-]{20,256}", p256dh)
+        or not re.fullmatch(r"[A-Za-z0-9_=-]{8,128}", auth)
+    ):
+        return jsonify(error="invalid_subscription"), 400
+
+    with get_db() as connection:
+        connection.execute(
+            """INSERT INTO push_subscriptions (endpoint, user_id, p256dh, auth, created_at)
+               VALUES (?, ?, ?, ?, ?)
+               ON CONFLICT (endpoint) DO UPDATE SET
+                 user_id = excluded.user_id,
+                 p256dh = excluded.p256dh,
+                 auth = excluded.auth,
+                 created_at = excluded.created_at""",
+            (endpoint, user["id"], p256dh, auth, datetime.now(timezone.utc).isoformat()),
+        )
+    return jsonify(subscribed=True)
+
+
+@app.route("/push/unsubscribe", methods=["POST"])
+def unsubscribe_push():
+    user = current_user()
+    if user is None:
+        return jsonify(error="authentication_required"), 401
+    if not valid_csrf():
+        return jsonify(error="invalid_csrf_token"), 400
+    data = request.get_json(silent=True) or {}
+    endpoint = str(data.get("endpoint") or "").strip()
+    if not endpoint or len(endpoint) > 2048:
+        return jsonify(error="invalid_subscription"), 400
+    with get_db() as connection:
+        connection.execute(
+            "DELETE FROM push_subscriptions WHERE endpoint = ? AND user_id = ?",
+            (endpoint, user["id"]),
+        )
+    return jsonify(subscribed=False)
+
+
 @app.route("/guide")
 def guide():
     user = current_user()
@@ -1038,8 +1330,12 @@ def send_message(conversation_id):
 
     with get_db() as connection:
         conversation = connection.execute(
-            "SELECT id FROM conversations WHERE id = ? AND (user_one_id = ? OR user_two_id = ?)",
-            (conversation_id, user["id"], user["id"]),
+            """SELECT c.id, partner.id AS recipient_id, partner.display_name AS recipient_name
+               FROM conversations c
+               JOIN users partner
+                 ON partner.id = CASE WHEN c.user_one_id = ? THEN c.user_two_id ELSE c.user_one_id END
+               WHERE c.id = ? AND (c.user_one_id = ? OR c.user_two_id = ?)""",
+            (user["id"], conversation_id, user["id"], user["id"]),
         ).fetchone()
         if conversation is None:
             abort(404)
@@ -1053,6 +1349,12 @@ def send_message(conversation_id):
             "UPDATE conversations SET updated_at = ? WHERE id = ?",
             (now, conversation_id),
         )
+    send_push_notification(
+        conversation["recipient_id"],
+        f"New message from {user['display_name']}",
+        body[:160],
+        url_for("conversation_page", conversation_id=conversation_id),
+    )
     return redirect(url_for("conversation_page", conversation_id=conversation_id))
 
 
@@ -1067,10 +1369,11 @@ def toggle_follow(user_id):
 
     return_to_people = request.form.get("return_to") == "people"
     search_query = request.form.get("search_query", "").strip()[:50]
+    push_notification = None
 
     with get_db() as connection:
         target = connection.execute(
-            "SELECT id, username FROM users WHERE id = ?", (user_id,)
+            "SELECT id, username, display_name FROM users WHERE id = ?", (user_id,)
         ).fetchone()
         if target is None:
             abort(404)
@@ -1097,8 +1400,16 @@ def toggle_follow(user_id):
             )
             if cursor.rowcount:
                 create_notification(connection, target["id"], viewer["id"], "follow")
+                push_notification = (
+                    target["id"],
+                    f"{viewer['display_name']} started following you",
+                    f"@{viewer['username']} is now following you.",
+                    url_for("notification_center"),
+                )
             flash(f"You are now following @{target['username']}.", "success")
 
+    if push_notification:
+        send_push_notification(*push_notification)
     if return_to_people:
         return redirect(url_for("people_directory", q=search_query))
     return redirect(url_for("profile_page", username=target["username"]))
@@ -1266,6 +1577,63 @@ def create_post():
     return redirect(url_for("home"))
 
 
+@app.route("/stories", methods=["POST"])
+def create_story():
+    user = current_user()
+    if user is None:
+        return redirect(url_for("login"))
+    if not valid_csrf():
+        flash("That form has expired. Please try again.", "error")
+        return redirect(url_for("home"))
+
+    upload = request.files.get("media")
+    if upload is None or not upload.filename:
+        flash("Choose a photo or video for your story.", "error")
+        return redirect(url_for("home"))
+
+    extension = Path(upload.filename).suffix.lower()
+    if extension not in ALLOWED_MEDIA_EXTENSIONS:
+        flash("Choose a JPG, PNG, GIF, WebP, MP4, or WebM file.", "error")
+        return redirect(url_for("home"))
+    media_kind = detect_media_kind(upload, extension)
+    if media_kind is None:
+        flash("That file does not look like a supported photo or video.", "error")
+        return redirect(url_for("home"))
+    if get_upload_size(upload) > MAX_MEDIA_UPLOAD_BYTES:
+        limit_mb = MAX_MEDIA_UPLOAD_BYTES // (1024 * 1024)
+        flash(f"Uploads must be {limit_mb} MB or smaller on this host.", "error")
+        return redirect(url_for("home"))
+
+    caption = request.form.get("caption", "").strip()
+    if len(caption) > 220:
+        flash("Story captions can be up to 220 characters.", "error")
+        return redirect(url_for("home"))
+
+    media_filename = f"{uuid.uuid4().hex}{extension}"
+    try:
+        save_uploaded_file(upload, media_filename)
+        with get_db() as connection:
+            connection.execute(
+                """INSERT INTO stories (user_id, media_filename, media_kind, caption, created_at)
+                   VALUES (?, ?, ?, ?, ?)""",
+                (
+                    user["id"], media_filename, media_kind, caption,
+                    datetime.now(timezone.utc).isoformat(),
+                ),
+            )
+    except Exception:
+        try:
+            delete_uploaded_file(media_filename)
+        except Exception:
+            app.logger.exception("Could not remove unreferenced story media")
+        app.logger.exception("Could not save story")
+        flash("Your story could not be saved. Please try again.", "error")
+        return redirect(url_for("home"))
+
+    flash("Your story is live for 24 hours.", "success")
+    return redirect(url_for("home"))
+
+
 @app.route("/posts/<int:post_id>/like", methods=["POST"])
 def toggle_like(post_id):
     wants_json = request.accept_mimetypes.best == "application/json"
@@ -1280,6 +1648,7 @@ def toggle_like(post_id):
         flash("That form has expired. Please try again.", "error")
         return redirect(url_for("home"))
 
+    push_notification = None
     with get_db() as connection:
         post = connection.execute("SELECT id, user_id FROM posts WHERE id = ?", (post_id,)).fetchone()
         if post is None:
@@ -1305,6 +1674,13 @@ def toggle_like(post_id):
             )
             if cursor.rowcount:
                 create_notification(connection, post["user_id"], user["id"], "like", post_id=post_id)
+                if post["user_id"] != user["id"]:
+                    push_notification = (
+                        post["user_id"],
+                        f"{user['display_name']} liked your post",
+                        "Tap to see the post.",
+                        f"{url_for('home')}#post-{post_id}",
+                    )
         liked_by_user = connection.execute(
             "SELECT 1 FROM post_likes WHERE post_id = ? AND user_id = ?",
             (post_id, user["id"]),
@@ -1313,6 +1689,8 @@ def toggle_like(post_id):
             "SELECT COUNT(*) AS total FROM post_likes WHERE post_id = ?",
             (post_id,),
         ).fetchone()["total"]
+    if push_notification:
+        send_push_notification(*push_notification)
     if wants_json:
         return jsonify(liked=liked_by_user, like_count=like_count)
     return redirect(url_for("home"))
@@ -1335,6 +1713,7 @@ def add_comment(post_id):
         flash("Comments can be up to 1,000 characters.", "error")
         return redirect(url_for("home"))
 
+    push_notification = None
     with get_db() as connection:
         post = connection.execute("SELECT id, user_id FROM posts WHERE id = ?", (post_id,)).fetchone()
         if post is None:
@@ -1352,6 +1731,15 @@ def add_comment(post_id):
             post_id=post_id,
             comment_id=comment_id,
         )
+        if post["user_id"] != user["id"]:
+            push_notification = (
+                post["user_id"],
+                f"{user['display_name']} commented on your post",
+                body[:160],
+                f"{url_for('home')}#comments-{post_id}",
+            )
+    if push_notification:
+        send_push_notification(*push_notification)
     return redirect(url_for("home"))
 
 
@@ -1363,6 +1751,12 @@ def send_post_media(filename, as_attachment):
             "SELECT media_filename, media_original_name FROM posts WHERE media_filename = ? LIMIT 1",
             (filename,),
         ).fetchone()
+        if media is None:
+            media = connection.execute(
+                """SELECT media_filename, media_filename AS media_original_name
+                   FROM stories WHERE media_filename = ? AND created_at >= ? LIMIT 1""",
+                (filename, (datetime.now(timezone.utc) - timedelta(hours=24)).isoformat()),
+            ).fetchone()
     if media is None:
         abort(404)
 

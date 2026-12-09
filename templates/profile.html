@@ -132,7 +132,7 @@
                 {% if post.media_kind == 'image' %}
                   <div class="profile-post-media"><img src="{{ url_for('view_media', filename=post.media_filename) }}" alt="Photo by {{ profile_user.display_name }}" loading="lazy"></div>
                 {% elif post.media_kind == 'video' %}
-                  <div class="profile-post-media"><video controls playsinline preload="metadata"><source src="{{ url_for('view_media', filename=post.media_filename) }}" type="{% if post.media_filename.endswith('.webm') %}video/webm{% else %}video/mp4{% endif %}"></video><span class="video-post-label">VIDEO</span></div>
+                  <div class="profile-post-media"><video autoplay muted loop playsinline preload="metadata"><source src="{{ url_for('view_media', filename=post.media_filename) }}" type="{% if post.media_filename.endswith('.webm') %}video/webm{% else %}video/mp4{% endif %}"></video><span class="video-post-label">VIDEO</span></div>
                 {% else %}
                   <div class="profile-text-post"><span aria-hidden="true"><i class="fa-icon fa-solid fa-sparkles" aria-hidden="true"></i></span><p>{{ post.caption }}</p></div>
                 {% endif %}
