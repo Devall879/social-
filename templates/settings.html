@@ -1,0 +1,76 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#f5f6fa">
+  <title>Settings · gather</title>
+  <link rel="stylesheet" href="{{ url_for('static', filename='auth.css') }}">
+  <link rel="stylesheet" href="{{ url_for('static', filename='feed.css') }}">
+  <link rel="stylesheet" href="{{ url_for('static', filename='settings.css') }}">
+</head>
+<body class="feed-page settings-page" data-data-saver="{{ 'true' if app_settings.data_saver else 'false' }}" data-autoplay-videos="{{ 'true' if app_settings.autoplay_videos else 'false' }}" data-reduce-motion="{{ 'true' if app_settings.reduce_motion else 'false' }}">
+  <header class="feed-header">
+    <a class="brand brand-dark" href="{{ url_for('home') }}" aria-label="gather home">
+      <span class="brand-mark" aria-hidden="true"><span></span><span></span><span></span><span></span></span>
+      <span>gather</span>
+    </a>
+    <nav class="settings-header-nav" aria-label="Your account">
+      <a href="{{ url_for('saved_posts_page') }}"><i class="fa-icon fa-regular fa-bookmark" aria-hidden="true"></i> Saved</a>
+      <a href="{{ url_for('archive_page') }}"><i class="fa-icon fa-solid fa-box-archive" aria-hidden="true"></i> Archive</a>
+      <a href="{{ url_for('profile_page', username=user.username) }}"><i class="fa-icon fa-regular fa-user" aria-hidden="true"></i> Profile</a>
+    </nav>
+  </header>
+
+  {% with messages = get_flashed_messages(with_categories=true) %}
+    {% if messages %}
+      <div class="feed-flashes" aria-live="polite">
+        {% for category, message in messages %}
+          <div class="feed-flash feed-flash-{{ category }}" role="status"><span aria-hidden="true">{% if category == 'success' %}<i class="fa-icon fa-solid fa-check" aria-hidden="true"></i>{% else %}!{% endif %}</span>{{ message }}</div>
+        {% endfor %}
+      </div>
+    {% endif %}
+  {% endwith %}
+
+  <main class="settings-layout">
+    <a class="settings-back-link" href="{{ url_for('home') }}"><i class="fa-icon fa-solid fa-arrow-left" aria-hidden="true"></i> Back to feed</a>
+    <header class="settings-heading">
+      <p class="feed-kicker">MAKE GATHER YOURS</p>
+      <h1>Settings</h1>
+      <p>Adjust how Gather loads and moves on your device.</p>
+    </header>
+
+    <form class="settings-form" method="post" action="{{ url_for('settings_page') }}">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      <section class="settings-card" aria-labelledby="settings-media-title">
+        <div class="settings-section-heading">
+          <span aria-hidden="true"><i class="fa-icon fa-solid fa-gauge-high"></i></span>
+          <div><h2 id="settings-media-title">Media and performance</h2><p>Help Gather feel lighter on slower connections and devices.</p></div>
+        </div>
+        <label class="setting-row" for="data-saver">
+          <span class="setting-copy"><strong>Data saver</strong><span>Keep videos paused until you play them. Photo uploads use smaller, cached previews automatically.</span></span>
+          <input id="data-saver" name="data_saver" type="checkbox" {% if app_settings.data_saver %}checked{% endif %}>
+        </label>
+        <label class="setting-row" for="autoplay-videos">
+          <span class="setting-copy"><strong>Autoplay videos</strong><span>Muted videos play only while they are visible. Data saver pauses autoplay.</span></span>
+          <input id="autoplay-videos" name="autoplay_videos" type="checkbox" {% if app_settings.autoplay_videos %}checked{% endif %}>
+        </label>
+        <label class="setting-row" for="reduce-motion">
+          <span class="setting-copy"><strong>Reduce motion</strong><span>Shorten page transitions and animations.</span></span>
+          <input id="reduce-motion" name="reduce_motion" type="checkbox" {% if app_settings.reduce_motion %}checked{% endif %}>
+        </label>
+      </section>
+
+      <section class="settings-card settings-notifications-card" aria-labelledby="settings-notifications-title">
+        <div class="settings-section-heading">
+          <span aria-hidden="true"><i class="fa-icon fa-solid fa-bell"></i></span>
+          <div><h2 id="settings-notifications-title">Phone notifications</h2><p>Manage alerts for messages and activity from the home feed.</p></div>
+        </div>
+        <a href="{{ url_for('home') }}#push-alert-card">Open notification settings <i class="fa-icon fa-solid fa-arrow-up-right-from-square" aria-hidden="true"></i></a>
+      </section>
+
+      <button class="settings-save-button" type="submit">Save settings</button>
+    </form>
+  </main>
+</body>
+</html>

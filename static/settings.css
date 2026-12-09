@@ -1,0 +1,40 @@
+.settings-header-nav { display: flex; align-items: center; gap: 7px; }
+.settings-header-nav a { display: inline-flex; align-items: center; gap: 7px; padding: 9px 11px; border-radius: 8px; color: #777586; text-decoration: none; font-size: 10px; font-weight: 600; }
+.settings-header-nav a:hover { color: #5b48c7; background: #f0eeff; }
+.settings-layout { width: min(690px, calc(100% - 36px)); margin: 30px auto 70px; }
+.settings-back-link { display: inline-flex; align-items: center; gap: 8px; margin-bottom: 19px; color: #777586; text-decoration: none; font-size: 11px; font-weight: 600; }
+.settings-back-link:hover { color: #5b48c7; }
+.settings-heading { margin-bottom: 19px; }
+.settings-heading .feed-kicker { margin-bottom: 7px; }
+.settings-heading h1 { margin: 0; color: #302f40; font: 700 29px/1.15 'Manrope', 'Segoe UI', sans-serif; letter-spacing: -1px; }
+.settings-heading > p:last-child { margin: 8px 0 0; color: #898797; font-size: 11px; }
+.settings-form { display: grid; gap: 14px; }
+.settings-card { padding: 18px; border: 1px solid #e8e8ef; border-radius: 15px; background: #fff; box-shadow: 0 5px 22px rgba(32,30,58,.04); }
+.settings-section-heading { display: flex; align-items: flex-start; gap: 11px; padding-bottom: 14px; border-bottom: 1px solid #efeff4; }
+.settings-section-heading > span { width: 34px; height: 34px; display: grid; flex: 0 0 auto; place-items: center; border-radius: 10px; color: #6250cc; background: #efedff; font-size: 14px; }
+.settings-section-heading h2 { margin: 1px 0 0; color: #393847; font: 700 13px 'Manrope', 'Segoe UI', sans-serif; }
+.settings-section-heading p { margin: 4px 0 0; color: #9291a0; font-size: 9px; line-height: 1.5; }
+.setting-row { min-height: 68px; display: flex; align-items: center; justify-content: space-between; gap: 15px; padding: 12px 1px; border-bottom: 1px solid #f1f0f5; cursor: pointer; }
+.setting-row:last-child { border-bottom: 0; padding-bottom: 2px; }
+.setting-copy { min-width: 0; display: grid; gap: 4px; }
+.setting-copy strong { color: #484757; font-size: 10px; }
+.setting-copy > span { max-width: 490px; color: #91909f; font-size: 9px; line-height: 1.5; }
+.setting-row input { width: 37px; height: 21px; position: relative; flex: 0 0 auto; appearance: none; border: 0; border-radius: 20px; background: #d9d9e2; cursor: pointer; transition: background .16s ease; }
+.setting-row input::before { content: ''; width: 15px; height: 15px; position: absolute; top: 3px; left: 3px; border-radius: 50%; background: #fff; box-shadow: 0 1px 4px rgba(0,0,0,.18); transition: transform .16s ease; }
+.setting-row input:checked { background: #6650d9; }
+.setting-row input:checked::before { transform: translateX(16px); }
+.setting-row input:focus-visible { outline: 3px solid rgba(102,80,217,.25); outline-offset: 3px; }
+.settings-notifications-card > a { display: inline-flex; align-items: center; gap: 8px; margin-top: 13px; color: #5e4bc8; text-decoration: none; font-size: 10px; font-weight: 700; }
+.settings-notifications-card > a:hover { text-decoration: underline; text-underline-offset: 3px; }
+.settings-save-button { min-height: 40px; justify-self: end; padding: 0 17px; border: 0; border-radius: 9px; color: #fff; background: #6650d9; cursor: pointer; font-size: 10px; font-weight: 700; }
+.settings-save-button:hover { background: #5140bc; }
+@media (max-width: 600px) {
+  .settings-header-nav { margin-left: auto; gap: 0; }
+  .settings-header-nav a { gap: 5px; padding: 8px; font-size: 0; }
+  .settings-header-nav a .fa-icon { font-size: 15px; }
+  .settings-layout { width: calc(100% - 22px); margin-top: 20px; }
+  .settings-heading h1 { font-size: 24px; }
+  .settings-card { padding: 14px; border-radius: 13px; }
+  .setting-row { min-height: 72px; }
+  .settings-save-button { width: 100%; }
+}

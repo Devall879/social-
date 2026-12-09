@@ -11,7 +11,7 @@
   <link rel="stylesheet" href="{{ url_for('static', filename='auth.css') }}">
   <link rel="stylesheet" href="{{ url_for('static', filename='feed.css') }}">
 </head>
-<body class="feed-page" id="top">
+<body class="feed-page" id="top" data-data-saver="{{ 'true' if app_settings.data_saver else 'false' }}" data-autoplay-videos="{{ 'true' if app_settings.autoplay_videos else 'false' }}" data-reduce-motion="{{ 'true' if app_settings.reduce_motion else 'false' }}">
   {% if show_login_preloader %}
     <div class="login-preloader" data-login-preloader role="status" aria-label="Loading your feed">
       <div class="login-preloader-content">
@@ -36,12 +36,20 @@
         <i class="fa-icon fa-solid fa-message" aria-hidden="true"></i>
         {% if unread_message_count %}<span class="unread-count-badge message-count">{% if unread_message_count > 99 %}99+{% else %}{{ unread_message_count }}{% endif %}</span>{% endif %}
       </a>
+      {% if user.id in story_owner_index %}
+      <button class="header-avatar-link header-avatar-story-link" type="button" data-open-story data-story-owner-avatar data-owner-index="{{ story_owner_index[user.id] }}" aria-label="View your story">
+      {% else %}
       <a class="header-avatar-link" href="{{ url_for('profile_page', username=user.username) }}" aria-label="View your profile">
+      {% endif %}
         <span class="header-avatar" aria-hidden="true">
           {% if user.profile_image_filename %}<img src="{{ url_for('serve_avatar', filename=user.profile_image_filename) }}" alt="">
           {% else %}{{ user.display_name[:1]|upper }}{% endif %}
         </span>
+      {% if user.id in story_owner_index %}
+      </button>
+      {% else %}
       </a>
+      {% endif %}
       <span class="header-username">{{ user.username }}</span>
       <form method="post" action="{{ url_for('logout') }}">
         <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
@@ -79,6 +87,9 @@
         <a class="nav-item" href="{{ url_for('messages') }}"><span class="nav-icon" aria-hidden="true"><i class="fa-icon fa-regular fa-comment" aria-hidden="true"></i></span>Messages{% if unread_message_count %}<span class="nav-unread-count">{{ unread_message_count }}</span>{% endif %}</a>
         {% if is_admin %}<a class="nav-item" href="{{ url_for('admin_users') }}"><span class="nav-icon" aria-hidden="true"><i class="fa-icon fa-solid fa-user-shield" aria-hidden="true"></i></span>Admin users</a>{% endif %}
         <a class="nav-item" href="{{ url_for('profile_page', username=user.username) }}"><span class="nav-icon" aria-hidden="true"><i class="fa-icon fa-solid fa-circle-user" aria-hidden="true"></i></span>Your profile</a>
+        <a class="nav-item" href="{{ url_for('saved_posts_page') }}"><span class="nav-icon" aria-hidden="true"><i class="fa-icon fa-regular fa-bookmark" aria-hidden="true"></i></span>Saved</a>
+        <a class="nav-item" href="{{ url_for('archive_page') }}"><span class="nav-icon" aria-hidden="true"><i class="fa-icon fa-solid fa-box-archive" aria-hidden="true"></i></span>Archive</a>
+        <a class="nav-item" href="{{ url_for('settings_page') }}"><span class="nav-icon" aria-hidden="true"><i class="fa-icon fa-solid fa-gear" aria-hidden="true"></i></span>Settings</a>
       </nav>
       <div class="sidebar-note">
         <span class="note-flower" aria-hidden="true"><i class="fa-icon fa-solid fa-sparkles" aria-hidden="true"></i></span>
@@ -102,7 +113,7 @@
         <div class="stories-row">
           <div class="story-item story-item-own">
             {% if story_groups and story_groups[0].user_id == user.id %}
-              <button class="story-avatar-button has-story" type="button" data-open-story data-owner-index="0" aria-label="View your story">
+              <button class="story-avatar-button has-story" type="button" data-open-story data-story-owner-avatar data-owner-index="0" aria-label="View your story">
                 <span class="story-ring"><span class="story-avatar">
                   {% if user.profile_image_filename %}<img src="{{ url_for('serve_avatar', filename=user.profile_image_filename) }}" alt="">
                   {% else %}{{ user.display_name[:1]|upper }}{% endif %}
@@ -122,7 +133,7 @@
           </div>
           {% for group in story_groups %}
             {% if group.user_id != user.id %}
-              <button class="story-item story-avatar-button" type="button" data-open-story data-owner-index="{{ loop.index0 }}" aria-label="View {{ group.display_name }}'s story">
+              <button class="story-item story-avatar-button" type="button" data-open-story data-story-owner-avatar data-owner-index="{{ loop.index0 }}" aria-label="View {{ group.display_name }}'s story">
                 <span class="story-ring"><span class="story-avatar">
                   {% if group.profile_image_filename %}<img src="{{ url_for('serve_avatar', filename=group.profile_image_filename) }}" alt="">
                   {% else %}{{ group.display_name[:1]|upper }}{% endif %}
@@ -151,26 +162,54 @@
           {% for post in posts %}
             <article class="post-card" id="post-{{ post.id }}">
               <header class="post-header">
+                {% if post.user_id in story_owner_index %}
+                <button class="post-avatar-link post-avatar-story-link" type="button" data-open-story data-story-owner-avatar data-owner-index="{{ story_owner_index[post.user_id] }}" aria-label="View {{ post.display_name }}'s story">
+                  <span class="post-avatar post-avatar-{{ loop.index0 % 5 }}" aria-hidden="true">
+                    {% if post.profile_image_filename %}<img src="{{ url_for('serve_avatar', filename=post.profile_image_filename) }}" alt="">
+                    {% else %}{{ post.display_name[:1]|upper }}{% endif %}
+                  </span>
+                </button>
+                {% else %}
                 <a class="post-avatar-link" href="{{ url_for('profile_page', username=post.username) }}" aria-label="View {{ post.display_name }}'s profile">
                   <span class="post-avatar post-avatar-{{ loop.index0 % 5 }}" aria-hidden="true">
                     {% if post.profile_image_filename %}<img src="{{ url_for('serve_avatar', filename=post.profile_image_filename) }}" alt="">
                     {% else %}{{ post.display_name[:1]|upper }}{% endif %}
                   </span>
                 </a>
+                {% endif %}
                 <div class="post-author"><strong><a href="{{ url_for('profile_page', username=post.username) }}">{{ post.display_name }}</a></strong><span><a href="{{ url_for('profile_page', username=post.username) }}">@{{ post.username }}</a> <i aria-hidden="true">·</i> <time datetime="{{ post.created_at }}">{{ post.created_at[:10] }}</time></span></div>
-                <span class="post-menu-mark" aria-hidden="true"><i class="fa-icon fa-solid fa-ellipsis" aria-hidden="true"></i></span>
+                <div class="post-menu">
+                  <button class="post-menu-trigger" type="button" data-post-menu-toggle aria-expanded="false" aria-label="Post options"><i class="fa-icon fa-solid fa-ellipsis" aria-hidden="true"></i></button>
+                  <div class="post-menu-panel" data-post-menu hidden>
+                    {% if post.user_id == user.id %}
+                      <button class="post-menu-item" type="button" data-edit-post data-edit-url="{{ url_for('edit_post', post_id=post.id) }}" data-caption="{{ post.caption|tojson|forceescape }}" data-has-media="{{ 'true' if post.media_kind else 'false' }}"><i class="fa-icon fa-solid fa-pen" aria-hidden="true"></i><span>Edit post</span></button>
+                      <form method="post" action="{{ url_for('archive_post', post_id=post.id) }}">
+                        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                        <button class="post-menu-item" type="submit"><i class="fa-icon fa-solid fa-box-archive" aria-hidden="true"></i><span>Archive post</span></button>
+                      </form>
+                      <form class="delete-post-form" method="post" action="{{ url_for('delete_post', post_id=post.id) }}">
+                        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                        <button class="post-menu-item post-menu-delete" type="submit"><i class="fa-icon fa-regular fa-trash-can" aria-hidden="true"></i><span>Delete post</span></button>
+                      </form>
+                    {% endif %}
+                    <button class="post-menu-item" type="button" data-toggle-save data-save-url="{{ url_for('toggle_saved_post', post_id=post.id) }}" data-saved="{{ 'true' if post.saved_by_user else 'false' }}">
+                      <i class="fa-icon {% if post.saved_by_user %}fa-solid{% else %}fa-regular{% endif %} fa-bookmark" aria-hidden="true"></i><span>{{ 'Remove from saved' if post.saved_by_user else 'Save post' }}</span>
+                    </button>
+                  </div>
+                </div>
               </header>
 
               {% if post.media_kind == 'image' %}
                 <div class="post-media post-image-wrap">
-                  <img src="{{ url_for('view_media', filename=post.media_filename) }}" alt="Photo shared by {{ post.display_name }}" loading="lazy">
+                  <img src="{{ url_for('view_media', filename=post.media_filename, optimized=1) }}" alt="Photo shared by {{ post.display_name }}" loading="{{ 'eager' if loop.first else 'lazy' }}" decoding="async" fetchpriority="{{ 'high' if loop.first else 'low' }}">
                 </div>
               {% elif post.media_kind == 'video' %}
                 <div class="post-media post-video-wrap">
-                  <video autoplay muted loop playsinline preload="metadata">
-                    <source src="{{ url_for('view_media', filename=post.media_filename) }}" type="{% if post.media_filename.endswith('.webm') %}video/webm{% else %}video/mp4{% endif %}">
+                  <video data-lazy-video data-autoplay="{{ 'true' if app_settings.autoplay_videos and not app_settings.data_saver else 'false' }}" muted loop playsinline preload="none">
+                    <source data-src="{{ url_for('view_media', filename=post.media_filename) }}" type="{% if post.media_filename.endswith('.webm') %}video/webm{% else %}video/mp4{% endif %}">
                     Your browser can’t play this video.
                   </video>
+                  <button class="media-play-toggle" type="button" data-video-toggle aria-label="Play video" {% if app_settings.autoplay_videos and not app_settings.data_saver %}hidden{% endif %}><i class="fa-icon fa-solid fa-play" aria-hidden="true"></i></button>
                 </div>
               {% endif %}
 
@@ -183,7 +222,7 @@
                   </button>
                 </form>
                 <a class="action-button comments-link" href="#comments-{{ post.id }}"><span class="comment-outline" aria-hidden="true"><i class="fa-icon fa-regular fa-comment" aria-hidden="true"></i></span><span>Comment</span></a>
-                <button class="action-button share-post-button" type="button" data-share-post="{{ post.id }}" aria-label="Share this post"><i class="fa-icon fa-regular fa-paper-plane" aria-hidden="true"></i></button>
+                <button class="action-button share-post-button" type="button" data-share-post="{{ post.id }}" aria-label="Share this post"><i class="fa-icon fa-solid fa-paper-plane" aria-hidden="true"></i></button>
                 {% if post.media_kind == 'video' %}
                   <a class="action-button download-button" href="{{ url_for('download_media', filename=post.media_filename) }}" download><span aria-hidden="true"><i class="fa-icon fa-solid fa-arrow-down" aria-hidden="true"></i></span><span>Download video</span></a>
                 {% endif %}
@@ -248,7 +287,7 @@
   <nav class="mobile-app-nav" aria-label="Main navigation">
     <a class="mobile-nav-active" href="{{ url_for('home') }}" aria-label="Home"><i class="fa-icon fa-solid fa-house" aria-hidden="true"></i><span>Home</span></a>
     <a href="{{ url_for('people_directory') }}" aria-label="Find people"><i class="fa-icon fa-solid fa-magnifying-glass" aria-hidden="true"></i><span>Explore</span></a>
-    <button class="mobile-nav-create" type="button" data-open-post-create aria-label="Create a post"><i class="fa-icon fa-solid fa-plus" aria-hidden="true"></i><span>Create</span></button>
+    <button class="mobile-nav-create" type="button" data-open-post-create aria-label="Create a post" title="Create a post"><i class="fa-icon fa-solid fa-plus" aria-hidden="true"></i></button>
     <a href="{{ url_for('messages') }}" aria-label="Messages"><i class="fa-icon fa-regular fa-comment" aria-hidden="true"></i><span>Messages</span></a>
     <a href="{{ url_for('profile_page', username=user.username) }}" aria-label="Your profile"><i class="fa-icon fa-regular fa-user" aria-hidden="true"></i><span>Profile</span></a>
   </nav>
@@ -266,6 +305,16 @@
       <label class="story-caption-label" for="post-caption">Write a caption <span>optional</span></label>
       <textarea class="story-caption-input post-caption-input" id="post-caption" name="caption" maxlength="2200" placeholder="Write a caption…"></textarea>
       <button class="share-button story-submit-button" type="submit">Share post</button>
+    </form>
+  </dialog>
+
+  <dialog class="story-create-dialog post-edit-dialog" id="post-edit-dialog" aria-labelledby="post-edit-title">
+    <form class="story-create-panel" id="post-edit-form" method="post">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      <div class="story-dialog-heading"><div><p class="feed-kicker">YOUR FEED</p><h2 id="post-edit-title">Edit post</h2></div><button class="dialog-close" type="button" data-close-post-edit aria-label="Close"><i class="fa-icon fa-solid fa-xmark" aria-hidden="true"></i></button></div>
+      <label class="story-caption-label" for="edit-post-caption">Caption</label>
+      <textarea class="story-caption-input post-caption-input" id="edit-post-caption" name="caption" maxlength="2200"></textarea>
+      <button class="share-button story-submit-button" type="submit">Save changes</button>
     </form>
   </dialog>
 
@@ -297,6 +346,10 @@
         <button class="story-tap-zone story-tap-previous" type="button" data-story-previous aria-label="Previous story"></button>
         <button class="story-tap-zone story-tap-next" type="button" data-story-next aria-label="Next story"></button>
       </div>
+      <section class="story-viewer-insights" id="story-viewer-insights" aria-live="polite" hidden>
+        <header><strong id="story-viewer-count">0 views</strong><span>Only you can see this</span></header>
+        <div id="story-viewer-viewers"></div>
+      </section>
       <p class="story-viewer-caption" id="story-viewer-caption"></p>
     </div>
   </dialog>
@@ -360,6 +413,78 @@
     postInput.addEventListener('change', () => postInput.setCustomValidity(''));
     postCaption.addEventListener('input', () => postInput.setCustomValidity(''));
 
+    const closePostMenus = () => {
+      document.querySelectorAll('[data-post-menu]').forEach((menu) => {
+        menu.hidden = true;
+        menu.parentElement.querySelector('[data-post-menu-toggle]')?.setAttribute('aria-expanded', 'false');
+      });
+    };
+    document.querySelectorAll('[data-post-menu-toggle]').forEach((button) => {
+      button.addEventListener('click', (event) => {
+        event.stopPropagation();
+        const menu = button.parentElement.querySelector('[data-post-menu]');
+        const open = menu.hidden;
+        closePostMenus();
+        menu.hidden = !open;
+        button.setAttribute('aria-expanded', String(open));
+      });
+    });
+    document.addEventListener('click', (event) => {
+      if (!event.target.closest('.post-menu')) closePostMenus();
+    });
+    document.addEventListener('keydown', (event) => {
+      if (event.key === 'Escape') closePostMenus();
+    });
+
+    const postEditDialog = document.getElementById('post-edit-dialog');
+    const postEditForm = document.getElementById('post-edit-form');
+    const editCaption = document.getElementById('edit-post-caption');
+    document.querySelectorAll('[data-edit-post]').forEach((button) => {
+      button.addEventListener('click', () => {
+        closePostMenus();
+        postEditForm.action = button.dataset.editUrl;
+        editCaption.value = JSON.parse(button.dataset.caption);
+        editCaption.required = button.dataset.hasMedia === 'false';
+        postEditDialog.showModal();
+        editCaption.focus();
+      });
+    });
+    document.querySelector('[data-close-post-edit]').addEventListener('click', () => postEditDialog.close());
+    postEditDialog.addEventListener('click', (event) => {
+      if (event.target === postEditDialog) postEditDialog.close();
+    });
+    document.querySelectorAll('.delete-post-form').forEach((form) => {
+      form.addEventListener('submit', (event) => {
+        if (!window.confirm('Delete this post permanently?')) event.preventDefault();
+      });
+    });
+
+    const csrfToken = document.querySelector('#post-create-form input[name="csrf_token"]').value;
+    document.querySelectorAll('[data-toggle-save]').forEach((button) => {
+      button.addEventListener('click', async () => {
+        button.disabled = true;
+        try {
+          const response = await fetch(button.dataset.saveUrl, {
+            method: 'POST',
+            credentials: 'same-origin',
+            headers: { Accept: 'application/json', 'X-CSRF-Token': csrfToken },
+          });
+          const result = await response.json();
+          if (!response.ok || typeof result.saved !== 'boolean') throw new Error('Could not save post.');
+          button.dataset.saved = String(result.saved);
+          button.querySelector('span').textContent = result.saved ? 'Remove from saved' : 'Save post';
+          const icon = button.querySelector('.fa-bookmark');
+          icon.classList.toggle('fa-solid', result.saved);
+          icon.classList.toggle('fa-regular', !result.saved);
+          closePostMenus();
+        } catch (_error) {
+          window.location.reload();
+        } finally {
+          button.disabled = false;
+        }
+      });
+    });
+
     document.querySelectorAll('[data-share-post]').forEach((button) => {
       button.addEventListener('click', async () => {
         const postUrl = new URL(window.location.href);
@@ -377,6 +502,16 @@
         } catch (error) {
           if (error.name !== 'AbortError') window.prompt('Copy this post link', postUrl.href);
         }
+      });
+    });
+
+    document.querySelectorAll('.comments-link').forEach((link) => {
+      link.addEventListener('click', (event) => {
+        const input = link.closest('.post-card')?.querySelector('.comment-form input');
+        if (!input) return;
+        event.preventDefault();
+        input.scrollIntoView({ behavior: 'smooth', block: 'center' });
+        window.setTimeout(() => input.focus({ preventScroll: true }), 220);
       });
     });
 
@@ -401,6 +536,80 @@
     let activeStoryOwner = 0;
     let activeStoryItem = 0;
     let storyTimer = null;
+    const viewedStoryStorageKey = 'gather-viewed-stories-v1';
+    let viewedStoryIds = new Set();
+    try {
+      viewedStoryIds = new Set(JSON.parse(localStorage.getItem(viewedStoryStorageKey) || '[]').map(String));
+    } catch (_error) {
+      viewedStoryIds = new Set();
+    }
+    const applyStoryViewedRings = () => {
+      document.querySelectorAll('[data-story-owner-avatar]').forEach((avatar) => {
+        const owner = storyGroups[Number(avatar.dataset.ownerIndex)];
+        const viewed = Boolean(owner && owner.items.every((item) => viewedStoryIds.has(String(item.id))));
+        avatar.classList.toggle('has-story-unseen', !viewed);
+        avatar.classList.toggle('has-story-viewed', viewed);
+        avatar.querySelector('.story-ring')?.classList.toggle('story-ring-viewed', viewed);
+      });
+    };
+    applyStoryViewedRings();
+
+    const currentUserId = {{ user.id|tojson }};
+    const storyViewerInsights = document.getElementById('story-viewer-insights');
+    const storyViewerCount = document.getElementById('story-viewer-count');
+    const storyViewerList = document.getElementById('story-viewer-viewers');
+    let activeViewRequest = 0;
+    const syncStoryViews = async (story, owner) => {
+      const requestId = ++activeViewRequest;
+      const isOwner = Number(owner.user_id) === Number(currentUserId);
+      storyViewerInsights.hidden = !isOwner;
+      if (isOwner) {
+        storyViewerCount.textContent = 'Loading views…';
+        storyViewerList.replaceChildren();
+      }
+      try {
+        const response = await fetch(story.views_url, {
+          method: 'POST',
+          credentials: 'same-origin',
+          headers: { Accept: 'application/json', 'X-CSRF-Token': csrfToken },
+        });
+        const result = await response.json();
+        if (!response.ok || requestId !== activeViewRequest || !isOwner) return;
+        storyViewerCount.textContent = `${result.view_count} ${result.view_count === 1 ? 'view' : 'views'}`;
+        if (!result.viewers.length) {
+          const empty = document.createElement('p');
+          empty.className = 'story-viewer-no-views';
+          empty.textContent = 'No one has viewed this story yet.';
+          storyViewerList.replaceChildren(empty);
+          return;
+        }
+        storyViewerList.replaceChildren(...result.viewers.map((person) => {
+          const link = document.createElement('a');
+          link.className = 'story-viewer-person';
+          link.href = `/profile/${encodeURIComponent(person.username)}`;
+          link.title = `@${person.username}`;
+          const avatar = document.createElement('span');
+          avatar.className = 'story-viewer-person-avatar';
+          if (person.avatar_url) {
+            const image = document.createElement('img');
+            image.src = person.avatar_url;
+            image.alt = '';
+            image.loading = 'lazy';
+            image.decoding = 'async';
+            avatar.append(image);
+          } else {
+            avatar.textContent = person.display_name.slice(0, 1).toUpperCase();
+          }
+          const name = document.createElement('span');
+          name.className = 'story-viewer-person-name';
+          name.textContent = person.display_name;
+          link.append(avatar, name);
+          return link;
+        }));
+      } catch (_error) {
+        if (isOwner && requestId === activeViewRequest) storyViewerCount.textContent = 'Viewers are unavailable right now.';
+      }
+    };
 
     document.querySelectorAll('[data-open-story-create]').forEach((button) => {
       button.addEventListener('click', () => createStoryDialog.showModal());
@@ -450,6 +659,13 @@
       const story = owner.items[activeStoryItem];
       if (!story) return storyClose();
       window.clearTimeout(storyTimer);
+      viewedStoryIds.add(String(story.id));
+      try {
+        localStorage.setItem(viewedStoryStorageKey, JSON.stringify([...viewedStoryIds]));
+      } catch (_error) {
+        // Keep the in-memory viewed state for this page if storage is unavailable.
+      }
+      applyStoryViewedRings();
 
       const name = document.getElementById('story-viewer-name');
       const avatar = document.getElementById('story-viewer-avatar');
@@ -467,6 +683,7 @@
       time.dateTime = story.created_at;
       time.textContent = new Intl.DateTimeFormat(undefined, { hour: 'numeric', minute: '2-digit' }).format(new Date(story.created_at));
       document.getElementById('story-viewer-caption').textContent = story.caption;
+      syncStoryViews(story, owner);
 
       storyProgress.replaceChildren();
       owner.items.forEach((item, index) => {
@@ -498,6 +715,7 @@
         media.play().catch(() => {});
       } else {
         media.alt = `Story by ${owner.display_name}`;
+        media.decoding = 'async';
       }
       storyViewerStage.prepend(media);
       const fill = storyProgress.querySelector('.is-active');
@@ -552,6 +770,7 @@
       if (event.key === 'ArrowLeft') previousStory();
     });
   </script>
+  <script src="{{ url_for('static', filename='media-optimization.js') }}" defer></script>
   <script src="{{ url_for('static', filename='likes.js') }}" defer></script>
   <script src="{{ url_for('static', filename='notifications.js') }}" defer></script>
   <script src="{{ url_for('static', filename='push-notifications.js') }}" defer></script>

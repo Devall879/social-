@@ -9,7 +9,7 @@
   <link rel="stylesheet" href="{{ url_for('static', filename='feed.css') }}">
   <link rel="stylesheet" href="{{ url_for('static', filename='profile.css') }}">
 </head>
-<body class="feed-page profile-page" id="top">
+<body class="feed-page profile-page" id="top" data-data-saver="{{ 'true' if app_settings.data_saver else 'false' }}" data-autoplay-videos="{{ 'true' if app_settings.autoplay_videos else 'false' }}" data-reduce-motion="{{ 'true' if app_settings.reduce_motion else 'false' }}">
   <header class="feed-header">
     <a class="brand brand-dark" href="{{ url_for('home') }}" aria-label="gather home">
       <span class="brand-mark" aria-hidden="true"><span></span><span></span><span></span><span></span></span>
@@ -101,6 +101,14 @@
       </div>
 
       {% if is_own_profile %}
+        <nav class="profile-collection-links" aria-label="Your saved and archived posts">
+          <a href="{{ url_for('saved_posts_page') }}"><i class="fa-icon fa-regular fa-bookmark" aria-hidden="true"></i> Saved posts</a>
+          <a href="{{ url_for('archive_page') }}"><i class="fa-icon fa-solid fa-box-archive" aria-hidden="true"></i> Archive</a>
+          <a href="{{ url_for('settings_page') }}"><i class="fa-icon fa-solid fa-gear" aria-hidden="true"></i> Settings</a>
+        </nav>
+      {% endif %}
+
+      {% if is_own_profile %}
         <div class="profile-photo-editor" id="profile-photo">
           <div class="photo-editor-heading"><div><h2>Make it yours</h2><p>Choose a photo your people will recognize.</p></div><span aria-hidden="true"><i class="fa-icon fa-solid fa-sparkles" aria-hidden="true"></i></span></div>
           <div class="photo-editor-actions">
@@ -130,9 +138,9 @@
             {% for post in posts %}
               <article class="profile-post-card">
                 {% if post.media_kind == 'image' %}
-                  <div class="profile-post-media"><img src="{{ url_for('view_media', filename=post.media_filename) }}" alt="Photo by {{ profile_user.display_name }}" loading="lazy"></div>
+                  <div class="profile-post-media"><img src="{{ url_for('view_media', filename=post.media_filename, optimized=1) }}" alt="Photo by {{ profile_user.display_name }}" loading="lazy" decoding="async" fetchpriority="low"></div>
                 {% elif post.media_kind == 'video' %}
-                  <div class="profile-post-media"><video autoplay muted loop playsinline preload="metadata"><source src="{{ url_for('view_media', filename=post.media_filename) }}" type="{% if post.media_filename.endswith('.webm') %}video/webm{% else %}video/mp4{% endif %}"></video><span class="video-post-label">VIDEO</span></div>
+                  <div class="profile-post-media"><video data-lazy-video data-autoplay="{{ 'true' if app_settings.autoplay_videos and not app_settings.data_saver else 'false' }}" muted loop playsinline preload="none"><source data-src="{{ url_for('view_media', filename=post.media_filename) }}" type="{% if post.media_filename.endswith('.webm') %}video/webm{% else %}video/mp4{% endif %}"></video><button class="media-play-toggle" type="button" data-video-toggle aria-label="Play video" {% if app_settings.autoplay_videos and not app_settings.data_saver %}hidden{% endif %}><i class="fa-icon fa-solid fa-play" aria-hidden="true"></i></button><span class="video-post-label">VIDEO</span></div>
                 {% else %}
                   <div class="profile-text-post"><span aria-hidden="true"><i class="fa-icon fa-solid fa-sparkles" aria-hidden="true"></i></span><p>{{ post.caption }}</p></div>
                 {% endif %}
@@ -194,5 +202,6 @@
     }
   </script>
   <script src="{{ url_for('static', filename='notifications.js') }}" defer></script>
+  <script src="{{ url_for('static', filename='media-optimization.js') }}" defer></script>
 </body>
 </html>

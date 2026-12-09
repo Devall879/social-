@@ -1,0 +1,50 @@
+.collection-header-nav { display: flex; align-items: center; gap: 7px; }
+.collection-header-nav a { display: inline-flex; align-items: center; gap: 7px; padding: 9px 12px; border-radius: 9px; color: #777586; text-decoration: none; font-size: 11px; font-weight: 600; }
+.collection-header-nav a:hover, .collection-header-nav a.is-active { color: #5b48c7; background: #f0eeff; }
+.collection-profile-link { display: block; border-radius: 50%; }
+.collections-layout { width: min(760px, calc(100% - 36px)); margin: 30px auto 70px; }
+.collection-back-link { display: inline-flex; align-items: center; gap: 8px; margin: 0 0 17px; color: #777586; text-decoration: none; font-size: 11px; font-weight: 600; }
+.collection-back-link:hover { color: #5b48c7; }
+.collections-heading { display: flex; align-items: center; justify-content: space-between; margin-bottom: 20px; }
+.collections-heading .feed-kicker { margin-bottom: 7px; }
+.collections-heading h1 { margin: 0; color: #302f40; font: 700 28px/1.15 'Manrope', 'Segoe UI', sans-serif; letter-spacing: -1px; }
+.collections-heading p { margin: 7px 0 0; color: #898797; font-size: 11px; }
+.collection-count { min-width: 35px; height: 35px; display: grid; place-items: center; border-radius: 11px; color: #5e4bc8; background: #eeecff; font-size: 12px; font-weight: 700; }
+.collection-post-list { display: grid; gap: 16px; }
+.collection-post-card { overflow: hidden; border: 1px solid #e8e8ef; border-radius: 15px; background: #fff; box-shadow: 0 5px 22px rgba(32, 30, 58, .045); }
+.collection-post-header { min-height: 60px; display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 10px 14px; }
+.collection-post-author { min-width: 0; display: flex; align-items: center; gap: 9px; color: inherit; text-decoration: none; }
+.collection-avatar { width: 38px; height: 38px; display: grid; flex: 0 0 auto; place-items: center; overflow: hidden; border-radius: 50%; color: #5b4bc0; background: #efedff; font-size: 12px; font-weight: 700; }
+.collection-avatar img { width: 100%; height: 100%; object-fit: cover; }
+.collection-post-author strong, .collection-post-author small { display: block; max-width: 230px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.collection-post-author strong { color: #363545; font-size: 11px; }
+.collection-post-author small, .collection-post-header time { margin-top: 3px; color: #9695a4; font-size: 9px; }
+.collection-post-media { width: 100%; position: relative; display: grid; place-items: center; overflow: hidden; aspect-ratio: 4 / 5; background: #17151e; }
+.collection-post-media img, .collection-post-media video { width: 100%; height: 100%; display: block; object-fit: contain; object-position: center; }
+.collection-caption { margin: 10px 14px 12px; color: #4d4b59; font-size: 12px; line-height: 1.55; white-space: pre-wrap; overflow-wrap: anywhere; }
+.collection-caption strong { margin-right: 4px; color: #343342; }
+.collection-post-footer { min-height: 48px; display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 7px 13px; border-top: 1px solid #f0eff4; color: #777586; font-size: 10px; }
+.collection-post-footer > span { display: flex; align-items: center; gap: 6px; white-space: nowrap; }
+.collection-post-footer > span .fa-heart { color: #df6581; }
+.collection-actions { display: flex; align-items: center; gap: 7px; }
+.collection-post-footer form { margin: 0; }
+.collection-post-footer button { min-height: 32px; display: inline-flex; align-items: center; justify-content: center; gap: 6px; padding: 0 10px; border: 1px solid #e8e7ef; border-radius: 8px; color: #5f4dc9; background: #fff; cursor: pointer; font-size: 9px; font-weight: 700; white-space: nowrap; }
+.collection-post-footer button:hover { border-color: #c9c3f2; background: #f7f6ff; }
+.collection-post-footer button.is-destructive { color: #bd4c61; }
+.collection-post-footer button.is-destructive:hover { border-color: #f0c9d0; background: #fff7f8; }
+.collections-empty { display: grid; justify-items: center; padding: 52px 20px; border: 1px solid #e8e8ef; border-radius: 16px; background: #fff; text-align: center; }
+.collections-empty > span { width: 50px; height: 50px; display: grid; place-items: center; border-radius: 16px; color: #6650d9; background: #efedff; font-size: 21px; }
+.collections-empty h2 { margin: 14px 0 6px; color: #383747; font: 700 17px 'Manrope', 'Segoe UI', sans-serif; }
+.collections-empty p { max-width: 330px; margin: 0; color: #8c8a9a; font-size: 10px; line-height: 1.6; }
+.collections-empty a { margin-top: 16px; padding: 9px 13px; border-radius: 8px; color: #fff; background: #6650d9; text-decoration: none; font-size: 10px; font-weight: 700; }
+@media (max-width: 600px) {
+  .collection-header-nav { margin-left: auto; }
+  .collection-header-nav a { gap: 5px; padding: 8px; font-size: 0; }
+  .collection-header-nav a .fa-icon { font-size: 16px; }
+  .collection-profile-link { margin-left: 5px; }
+  .collections-layout { width: calc(100% - 20px); margin-top: 20px; }
+  .collections-heading h1 { font-size: 23px; }
+  .collection-post-card { border-radius: 13px; }
+  .collection-post-footer { padding-right: 9px; padding-left: 9px; }
+  .collection-post-footer button { padding: 0 8px; font-size: 8px; }
+}

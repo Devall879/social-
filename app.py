@@ -173,6 +173,19 @@ def init_sqlite_db():
             )
             """
         )
+        post_columns = {
+            column["name"] for column in connection.execute("PRAGMA table_info(posts)").fetchall()
+        }
+        if "archived_at" not in post_columns:
+            connection.execute("ALTER TABLE posts ADD COLUMN archived_at TEXT")
+        connection.execute(
+            """CREATE TABLE IF NOT EXISTS saved_posts (
+                post_id INTEGER NOT NULL REFERENCES posts(id) ON DELETE CASCADE,
+                user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+                created_at TEXT NOT NULL,
+                PRIMARY KEY (post_id, user_id)
+            )"""
+        )
         connection.execute(
             """
             CREATE TABLE IF NOT EXISTS stories (
@@ -184,6 +197,23 @@ def init_sqlite_db():
                 created_at TEXT NOT NULL
             )
             """
+        )
+        connection.execute(
+            """CREATE TABLE IF NOT EXISTS story_views (
+                story_id INTEGER NOT NULL REFERENCES stories(id) ON DELETE CASCADE,
+                viewer_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+                viewed_at TEXT NOT NULL,
+                PRIMARY KEY (story_id, viewer_id)
+            )"""
+        )
+        connection.execute(
+            """CREATE TABLE IF NOT EXISTS user_settings (
+                user_id INTEGER PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE,
+                data_saver INTEGER NOT NULL DEFAULT 0,
+                autoplay_videos INTEGER NOT NULL DEFAULT 1,
+                reduce_motion INTEGER NOT NULL DEFAULT 0,
+                updated_at TEXT NOT NULL
+            )"""
         )
         connection.execute(
             """CREATE TABLE IF NOT EXISTS push_subscriptions (
@@ -273,7 +303,9 @@ def init_sqlite_db():
             """
         )
         connection.execute("CREATE INDEX IF NOT EXISTS posts_created_at_idx ON posts(created_at)")
+        connection.execute("CREATE INDEX IF NOT EXISTS saved_posts_user_idx ON saved_posts(user_id, created_at)")
         connection.execute("CREATE INDEX IF NOT EXISTS stories_created_at_idx ON stories(created_at)")
+        connection.execute("CREATE INDEX IF NOT EXISTS story_views_story_idx ON story_views(story_id, viewed_at)")
         connection.execute("CREATE INDEX IF NOT EXISTS push_subscriptions_user_idx ON push_subscriptions(user_id)")
         connection.execute("CREATE INDEX IF NOT EXISTS comments_post_id_idx ON comments(post_id)")
         connection.execute("CREATE INDEX IF NOT EXISTS follows_followed_id_idx ON follows(followed_id)")
@@ -315,6 +347,15 @@ def init_postgres_db():
                 created_at TEXT NOT NULL
             )"""
         )
+        connection.execute("ALTER TABLE posts ADD COLUMN IF NOT EXISTS archived_at TEXT")
+        connection.execute(
+            """CREATE TABLE IF NOT EXISTS saved_posts (
+                post_id BIGINT NOT NULL REFERENCES posts(id) ON DELETE CASCADE,
+                user_id BIGINT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+                created_at TEXT NOT NULL,
+                PRIMARY KEY (post_id, user_id)
+            )"""
+        )
         connection.execute(
             """CREATE TABLE IF NOT EXISTS stories (
                 id BIGSERIAL PRIMARY KEY,
@@ -323,6 +364,23 @@ def init_postgres_db():
                 media_kind TEXT NOT NULL CHECK (media_kind IN ('image', 'video')),
                 caption TEXT NOT NULL DEFAULT '',
                 created_at TEXT NOT NULL
+            )"""
+        )
+        connection.execute(
+            """CREATE TABLE IF NOT EXISTS story_views (
+                story_id BIGINT NOT NULL REFERENCES stories(id) ON DELETE CASCADE,
+                viewer_id BIGINT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+                viewed_at TEXT NOT NULL,
+                PRIMARY KEY (story_id, viewer_id)
+            )"""
+        )
+        connection.execute(
+            """CREATE TABLE IF NOT EXISTS user_settings (
+                user_id BIGINT PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE,
+                data_saver BOOLEAN NOT NULL DEFAULT FALSE,
+                autoplay_videos BOOLEAN NOT NULL DEFAULT TRUE,
+                reduce_motion BOOLEAN NOT NULL DEFAULT FALSE,
+                updated_at TEXT NOT NULL
             )"""
         )
         connection.execute(
@@ -401,7 +459,9 @@ def init_postgres_db():
             )"""
         )
         connection.execute("CREATE INDEX IF NOT EXISTS posts_created_at_idx ON posts(created_at)")
+        connection.execute("CREATE INDEX IF NOT EXISTS saved_posts_user_idx ON saved_posts(user_id, created_at)")
         connection.execute("CREATE INDEX IF NOT EXISTS stories_created_at_idx ON stories(created_at)")
+        connection.execute("CREATE INDEX IF NOT EXISTS story_views_story_idx ON story_views(story_id, viewed_at)")
         connection.execute("CREATE INDEX IF NOT EXISTS push_subscriptions_user_idx ON push_subscriptions(user_id)")
         connection.execute("CREATE INDEX IF NOT EXISTS comments_post_id_idx ON comments(post_id)")
         connection.execute("CREATE INDEX IF NOT EXISTS follows_followed_id_idx ON follows(followed_id)")
@@ -507,6 +567,17 @@ def current_user():
     return user
 
 
+def get_user_settings(user_id):
+    with get_db() as connection:
+        settings = connection.execute(
+            "SELECT data_saver, autoplay_videos, reduce_motion FROM user_settings WHERE user_id = ?",
+            (user_id,),
+        ).fetchone()
+    if settings is None:
+        return {"data_saver": False, "autoplay_videos": True, "reduce_motion": False}
+    return {name: bool(settings[name]) for name in ("data_saver", "autoplay_videos", "reduce_motion")}
+
+
 def create_notification(connection, recipient_id, actor_id, event_type, post_id=None, comment_id=None):
     if recipient_id is None or recipient_id == actor_id:
         return
@@ -540,8 +611,15 @@ def get_vapid_keys():
     if settings:
         return settings["public_key"], settings["private_key"]
 
-    from cryptography.hazmat.primitives import serialization
-    from cryptography.hazmat.primitives.asymmetric import ec
+    try:
+        from cryptography.hazmat.primitives import serialization
+        from cryptography.hazmat.primitives.asymmetric import ec
+    except ModuleNotFoundError:
+        app.logger.warning(
+            "Phone notifications are unavailable because cryptography is not installed; "
+            "install the dependencies in requirements.txt to enable them."
+        )
+        return "", ""
 
     private_key = ec.generate_private_key(ec.SECP256R1())
     public_bytes = private_key.public_key().public_bytes(
@@ -570,6 +648,8 @@ def get_vapid_keys():
 def send_push_notification(recipient_id, title, body, target_url):
     try:
         public_key, private_key = get_vapid_keys()
+        if not public_key or not private_key:
+            return
         with get_db() as connection:
             subscriptions = connection.execute(
                 "SELECT endpoint, p256dh, auth FROM push_subscriptions WHERE user_id = ?",
@@ -659,8 +739,38 @@ def detect_media_kind(upload, extension):
     return None
 
 
+def optimized_media_filename(filename):
+    return f"{Path(filename).stem}.preview.webp"
+
+
+def make_image_preview(source):
+    """Create a smaller WebP display copy while retaining the original upload."""
+    try:
+        from PIL import Image, ImageOps
+
+        with Image.open(source) as original:
+            if original.format == "GIF" or getattr(original, "n_frames", 1) > 1:
+                return None
+            image = ImageOps.exif_transpose(original)
+            image.thumbnail((1600, 1600), Image.Resampling.LANCZOS)
+            if image.mode not in {"RGB", "RGBA"}:
+                image = image.convert("RGBA" if "transparency" in image.info else "RGB")
+            preview = io.BytesIO()
+            image.save(preview, format="WEBP", quality=80, method=4)
+            return preview.getvalue()
+    except Exception:
+        app.logger.info("Could not optimize uploaded image", exc_info=True)
+        return None
+
+
 def save_uploaded_file(upload, filename):
-    """Save uploads locally in development or to a private Blob store on Vercel."""
+    """Save the original and a cached WebP display copy where possible."""
+    preview_content = None
+    is_optimizable_image = Path(filename).suffix.lower() in IMAGE_EXTENSIONS - {".gif"}
+    if USE_REMOTE_MEDIA and is_optimizable_image:
+        upload.stream.seek(0)
+        preview_content = make_image_preview(upload.stream)
+
     if USE_REMOTE_MEDIA:
         from vercel.blob import sync as blob
 
@@ -668,11 +778,28 @@ def save_uploaded_file(upload, filename):
         content = upload.stream.read()
         content_type = mimetypes.guess_type(filename)[0] or "application/octet-stream"
         blob.put_blob(filename, content, access="private", content_type=content_type)
+        if preview_content:
+            try:
+                blob.put_blob(
+                    optimized_media_filename(filename),
+                    preview_content,
+                    access="private",
+                    content_type="image/webp",
+                )
+            except Exception:
+                app.logger.info("Could not store an optimized image preview", exc_info=True)
         return filename
 
     UPLOAD_DIR.mkdir(parents=True, exist_ok=True)
     upload.stream.seek(0)
     upload.save(UPLOAD_DIR / filename)
+    if is_optimizable_image:
+        preview_content = make_image_preview(UPLOAD_DIR / filename)
+    if preview_content:
+        try:
+            (UPLOAD_DIR / optimized_media_filename(filename)).write_bytes(preview_content)
+        except OSError:
+            app.logger.info("Could not store an optimized image preview", exc_info=True)
     return filename
 
 
@@ -683,10 +810,17 @@ def delete_uploaded_file(filename):
         from vercel.blob import sync as blob
 
         blob.delete_blob(filename)
+        try:
+            blob.delete_blob(optimized_media_filename(filename))
+        except Exception:
+            pass
         return
     saved_path = UPLOAD_DIR / filename
     if saved_path.exists():
         saved_path.unlink()
+    preview_path = UPLOAD_DIR / optimized_media_filename(filename)
+    if preview_path.exists():
+        preview_path.unlink()
 
 
 def send_uploaded_file(filename, as_attachment=False, download_name=None):
@@ -710,7 +844,47 @@ def send_uploaded_file(filename, as_attachment=False, download_name=None):
             conditional=True,
         )
     response.headers["X-Content-Type-Options"] = "nosniff"
+    response.headers["Cache-Control"] = "private, max-age=3600"
     return response
+
+
+def send_optimized_uploaded_file(filename):
+    preview_filename = optimized_media_filename(filename)
+    if Path(filename).suffix.lower() not in IMAGE_EXTENSIONS - {".gif"}:
+        return send_uploaded_file(filename)
+
+    if not USE_REMOTE_MEDIA:
+        preview_path = UPLOAD_DIR / preview_filename
+        if not preview_path.is_file():
+            preview_content = make_image_preview(UPLOAD_DIR / filename)
+            if preview_content:
+                try:
+                    preview_path.write_bytes(preview_content)
+                except OSError:
+                    app.logger.info("Could not store an optimized image preview", exc_info=True)
+        if preview_path.is_file():
+            return send_uploaded_file(preview_filename)
+        return send_uploaded_file(filename)
+
+    try:
+        return send_uploaded_file(preview_filename)
+    except Exception:
+        try:
+            from vercel.blob import sync as blob
+
+            original = blob.get_blob(filename, access="private")
+            preview_content = make_image_preview(io.BytesIO(original.body))
+            if preview_content:
+                blob.put_blob(
+                    preview_filename,
+                    preview_content,
+                    access="private",
+                    content_type="image/webp",
+                )
+                return send_uploaded_file(preview_filename)
+        except Exception:
+            app.logger.info("Could not build a cached image preview", exc_info=True)
+        return send_uploaded_file(filename)
 
 
 def get_upload_size(upload):
@@ -819,6 +993,7 @@ def home():
     user = current_user()
     if user is None:
         return redirect(url_for("login"))
+    app_settings = get_user_settings(user["id"])
     show_login_preloader = session.pop("show_login_preloader", False)
     vapid_public_key, _ = get_vapid_keys()
 
@@ -851,7 +1026,13 @@ def home():
             )
             group["items"].append(
                 {
-                    "media_url": url_for("view_media", filename=story["media_filename"]),
+                    "media_url": url_for(
+                        "view_media",
+                        filename=story["media_filename"],
+                        **({"optimized": 1} if story["media_kind"] == "image" else {}),
+                    ),
+                    "views_url": url_for("record_story_view", story_id=story["id"]),
+                    "id": story["id"],
                     "media_kind": story["media_kind"],
                     "caption": story["caption"],
                     "created_at": story["created_at"],
@@ -863,12 +1044,14 @@ def home():
         if own_story_group:
             story_groups.insert(0, own_story_group)
         story_data = []
+        story_owner_index = {}
         for group in story_groups:
             group["avatar_url"] = (
                 url_for("serve_avatar", filename=group["profile_image_filename"])
                 if group["profile_image_filename"]
                 else None
             )
+            story_owner_index[group["user_id"]] = len(story_data)
             story_data.append(group)
 
         post_rows = connection.execute(
@@ -877,11 +1060,13 @@ def home():
                    p.media_kind, p.created_at, u.display_name, u.username, u.profile_image_filename,
                    (SELECT COUNT(*) FROM post_likes l WHERE l.post_id = p.id) AS like_count,
                    (SELECT COUNT(*) FROM comments c WHERE c.post_id = p.id) AS comment_count,
-                   EXISTS(SELECT 1 FROM post_likes l WHERE l.post_id = p.id AND l.user_id = ?) AS liked_by_user
+                   EXISTS(SELECT 1 FROM post_likes l WHERE l.post_id = p.id AND l.user_id = ?) AS liked_by_user,
+                   EXISTS(SELECT 1 FROM saved_posts s WHERE s.post_id = p.id AND s.user_id = ?) AS saved_by_user
             FROM posts p JOIN users u ON u.id = p.user_id
+            WHERE p.archived_at IS NULL
             ORDER BY p.id DESC
             """,
-            (user["id"],),
+            (user["id"], user["id"]),
         ).fetchall()
 
         post_ids = [post["id"] for post in post_rows]
@@ -916,8 +1101,48 @@ def home():
         posts=posts,
         story_groups=story_groups,
         story_data=story_data,
+        story_owner_index=story_owner_index,
         vapid_public_key=vapid_public_key,
+        app_settings=app_settings,
         show_login_preloader=show_login_preloader,
+    )
+
+
+@app.route("/settings", methods=["GET", "POST"])
+def settings_page():
+    user = current_user()
+    if user is None:
+        return redirect(url_for("login"))
+
+    if request.method == "POST":
+        if not valid_csrf():
+            flash("That form has expired. Please try again.", "error")
+            return redirect(url_for("settings_page"))
+        data_saver = request.form.get("data_saver") == "on"
+        autoplay_videos = request.form.get("autoplay_videos") == "on"
+        reduce_motion = request.form.get("reduce_motion") == "on"
+        with get_db() as connection:
+            connection.execute(
+                """INSERT INTO user_settings
+                   (user_id, data_saver, autoplay_videos, reduce_motion, updated_at)
+                   VALUES (?, ?, ?, ?, ?)
+                   ON CONFLICT(user_id) DO UPDATE SET
+                     data_saver = excluded.data_saver,
+                     autoplay_videos = excluded.autoplay_videos,
+                     reduce_motion = excluded.reduce_motion,
+                     updated_at = excluded.updated_at""",
+                (
+                    user["id"], data_saver, autoplay_videos, reduce_motion,
+                    datetime.now(timezone.utc).isoformat(),
+                ),
+            )
+        flash("Your settings have been saved.", "success")
+        return redirect(url_for("settings_page"))
+
+    return render_template(
+        "settings.html",
+        user=user,
+        app_settings=get_user_settings(user["id"]),
     )
 
 
@@ -926,6 +1151,7 @@ def profile_page(username):
     viewer = current_user()
     if viewer is None:
         return redirect(url_for("login"))
+    app_settings = get_user_settings(viewer["id"])
 
     with get_db() as connection:
         profile_user = connection.execute(
@@ -952,7 +1178,7 @@ def profile_page(username):
             """SELECT p.id, p.caption, p.media_filename, p.media_kind, p.created_at,
                       (SELECT COUNT(*) FROM post_likes l WHERE l.post_id = p.id) AS like_count,
                       (SELECT COUNT(*) FROM comments c WHERE c.post_id = p.id) AS comment_count
-               FROM posts p WHERE p.user_id = ? ORDER BY p.id DESC""",
+               FROM posts p WHERE p.user_id = ? AND p.archived_at IS NULL ORDER BY p.id DESC""",
             (profile_user["id"],),
         ).fetchall()
 
@@ -974,6 +1200,7 @@ def profile_page(username):
         following_count=len(following_rows),
         is_own_profile=viewer["id"] == profile_user["id"],
         is_following=is_following,
+        app_settings=app_settings,
     )
 
 
@@ -1504,7 +1731,7 @@ def serve_avatar(filename):
         ).fetchone()
     if avatar is None:
         abort(404)
-    return send_uploaded_file(filename)
+    return send_optimized_uploaded_file(filename)
 
 
 @app.route("/posts", methods=["POST"])
@@ -1577,6 +1804,184 @@ def create_post():
     return redirect(url_for("home"))
 
 
+@app.route("/posts/<int:post_id>/edit", methods=["POST"])
+def edit_post(post_id):
+    user = current_user()
+    if user is None:
+        return redirect(url_for("login"))
+    if not valid_csrf():
+        flash("That form has expired. Please try again.", "error")
+        return redirect(url_for("home"))
+
+    caption = request.form.get("caption", "").strip()
+    if len(caption) > 2200:
+        flash("Captions can be up to 2,200 characters.", "error")
+        return redirect(url_for("home"))
+    with get_db() as connection:
+        post = connection.execute(
+            "SELECT id, user_id, media_kind FROM posts WHERE id = ?", (post_id,)
+        ).fetchone()
+        if post is None:
+            abort(404)
+        if post["user_id"] != user["id"]:
+            abort(403)
+        if not caption and not post["media_kind"]:
+            flash("A text post needs a caption.", "error")
+            return redirect(url_for("home"))
+        connection.execute("UPDATE posts SET caption = ? WHERE id = ?", (caption, post_id))
+    flash("Your post was updated.", "success")
+    return redirect(f"{url_for('home')}#post-{post_id}")
+
+
+@app.route("/posts/<int:post_id>/archive", methods=["POST"])
+def archive_post(post_id):
+    user = current_user()
+    if user is None:
+        return redirect(url_for("login"))
+    if not valid_csrf():
+        flash("That form has expired. Please try again.", "error")
+        return redirect(url_for("home"))
+    with get_db() as connection:
+        post = connection.execute("SELECT user_id FROM posts WHERE id = ?", (post_id,)).fetchone()
+        if post is None:
+            abort(404)
+        if post["user_id"] != user["id"]:
+            abort(403)
+        connection.execute(
+            "UPDATE posts SET archived_at = ? WHERE id = ?",
+            (datetime.now(timezone.utc).isoformat(), post_id),
+        )
+    flash("Your post was moved to Archive.", "success")
+    return redirect(url_for("home"))
+
+
+@app.route("/posts/<int:post_id>/unarchive", methods=["POST"])
+def unarchive_post(post_id):
+    user = current_user()
+    if user is None:
+        return redirect(url_for("login"))
+    if not valid_csrf():
+        flash("That form has expired. Please try again.", "error")
+        return redirect(url_for("archive_page"))
+    with get_db() as connection:
+        post = connection.execute("SELECT user_id FROM posts WHERE id = ?", (post_id,)).fetchone()
+        if post is None:
+            abort(404)
+        if post["user_id"] != user["id"]:
+            abort(403)
+        connection.execute("UPDATE posts SET archived_at = NULL WHERE id = ?", (post_id,))
+    flash("Your post is back in your feed.", "success")
+    return redirect(url_for("archive_page"))
+
+
+@app.route("/posts/<int:post_id>/delete", methods=["POST"])
+def delete_post(post_id):
+    user = current_user()
+    if user is None:
+        return redirect(url_for("login"))
+    if not valid_csrf():
+        flash("That form has expired. Please try again.", "error")
+        return redirect(url_for("home"))
+    return_to_archive = request.form.get("return_to") == "archive"
+    with get_db() as connection:
+        post = connection.execute(
+            "SELECT user_id, media_filename FROM posts WHERE id = ?", (post_id,)
+        ).fetchone()
+        if post is None:
+            abort(404)
+        if post["user_id"] != user["id"]:
+            abort(403)
+        connection.execute("DELETE FROM posts WHERE id = ?", (post_id,))
+    if post["media_filename"]:
+        try:
+            delete_uploaded_file(post["media_filename"])
+        except Exception:
+            app.logger.exception("Could not remove media for deleted post %s", post_id)
+    flash("Your post was deleted.", "success")
+    return redirect(url_for("archive_page" if return_to_archive else "home"))
+
+
+@app.route("/posts/<int:post_id>/save", methods=["POST"])
+def toggle_saved_post(post_id):
+    wants_json = request.accept_mimetypes.best == "application/json" or request.is_json
+    user = current_user()
+    if user is None:
+        return jsonify(error="authentication_required"), 401
+    if not valid_csrf():
+        return jsonify(error="invalid_csrf_token"), 400
+    with get_db() as connection:
+        post = connection.execute(
+            "SELECT id, archived_at FROM posts WHERE id = ?", (post_id,)
+        ).fetchone()
+        if post is None or post["archived_at"] is not None:
+            abort(404)
+        saved = connection.execute(
+            "SELECT 1 FROM saved_posts WHERE post_id = ? AND user_id = ?",
+            (post_id, user["id"]),
+        ).fetchone()
+        if saved:
+            connection.execute(
+                "DELETE FROM saved_posts WHERE post_id = ? AND user_id = ?",
+                (post_id, user["id"]),
+            )
+            is_saved = False
+        else:
+            connection.execute(
+                "INSERT INTO saved_posts (post_id, user_id, created_at) VALUES (?, ?, ?)",
+                (post_id, user["id"], datetime.now(timezone.utc).isoformat()),
+            )
+            is_saved = True
+    if wants_json:
+        return jsonify(saved=is_saved)
+    flash("Post removed from Saved." if not is_saved else "Post saved.", "success")
+    return redirect(url_for("saved_posts_page"))
+
+
+@app.route("/saved")
+def saved_posts_page():
+    user = current_user()
+    if user is None:
+        return redirect(url_for("login"))
+    app_settings = get_user_settings(user["id"])
+    with get_db() as connection:
+        posts = connection.execute(
+            """SELECT p.id, p.user_id, p.caption, p.media_filename, p.media_kind, p.created_at,
+                      u.display_name, u.username, u.profile_image_filename,
+                      (SELECT COUNT(*) FROM post_likes l WHERE l.post_id = p.id) AS like_count,
+                      (SELECT COUNT(*) FROM comments c WHERE c.post_id = p.id) AS comment_count
+               FROM saved_posts s JOIN posts p ON p.id = s.post_id
+               JOIN users u ON u.id = p.user_id
+               WHERE s.user_id = ? AND p.archived_at IS NULL
+               ORDER BY s.created_at DESC""",
+            (user["id"],),
+        ).fetchall()
+    return render_template(
+        "collections.html", user=user, posts=posts, collection="saved", app_settings=app_settings
+    )
+
+
+@app.route("/archive")
+def archive_page():
+    user = current_user()
+    if user is None:
+        return redirect(url_for("login"))
+    app_settings = get_user_settings(user["id"])
+    with get_db() as connection:
+        posts = connection.execute(
+            """SELECT p.id, p.user_id, p.caption, p.media_filename, p.media_kind, p.created_at,
+                      u.display_name, u.username, u.profile_image_filename,
+                      (SELECT COUNT(*) FROM post_likes l WHERE l.post_id = p.id) AS like_count,
+                      (SELECT COUNT(*) FROM comments c WHERE c.post_id = p.id) AS comment_count
+               FROM posts p JOIN users u ON u.id = p.user_id
+               WHERE p.user_id = ? AND p.archived_at IS NOT NULL
+               ORDER BY p.archived_at DESC""",
+            (user["id"],),
+        ).fetchall()
+    return render_template(
+        "collections.html", user=user, posts=posts, collection="archive", app_settings=app_settings
+    )
+
+
 @app.route("/stories", methods=["POST"])
 def create_story():
     user = current_user()
@@ -1632,6 +2037,60 @@ def create_story():
 
     flash("Your story is live for 24 hours.", "success")
     return redirect(url_for("home"))
+
+
+@app.route("/stories/<int:story_id>/view", methods=["POST"])
+def record_story_view(story_id):
+    viewer = current_user()
+    if viewer is None:
+        return jsonify(error="authentication_required"), 401
+    if not valid_csrf():
+        return jsonify(error="invalid_csrf_token"), 400
+
+    story_cutoff = (datetime.now(timezone.utc) - timedelta(hours=24)).isoformat()
+    with get_db() as connection:
+        story = connection.execute(
+            "SELECT id, user_id FROM stories WHERE id = ? AND created_at >= ?",
+            (story_id, story_cutoff),
+        ).fetchone()
+        if story is None:
+            abort(404)
+
+        if story["user_id"] != viewer["id"]:
+            connection.execute(
+                """INSERT OR IGNORE INTO story_views (story_id, viewer_id, viewed_at)
+                   VALUES (?, ?, ?)""",
+                (story_id, viewer["id"], datetime.now(timezone.utc).isoformat()),
+            )
+            return jsonify(recorded=True)
+
+        view_count = connection.execute(
+            "SELECT COUNT(*) AS total FROM story_views WHERE story_id = ? AND viewer_id != ?",
+            (story_id, story["user_id"]),
+        ).fetchone()["total"]
+        viewer_rows = connection.execute(
+            """SELECT u.id, u.display_name, u.username, u.profile_image_filename, sv.viewed_at
+               FROM story_views sv JOIN users u ON u.id = sv.viewer_id
+               WHERE sv.story_id = ? AND sv.viewer_id != ?
+               ORDER BY sv.viewed_at DESC""",
+            (story_id, story["user_id"]),
+        ).fetchall()
+
+    viewers = [
+        {
+            "id": row["id"],
+            "display_name": row["display_name"],
+            "username": row["username"],
+            "avatar_url": (
+                url_for("serve_avatar", filename=row["profile_image_filename"])
+                if row["profile_image_filename"]
+                else None
+            ),
+            "viewed_at": row["viewed_at"],
+        }
+        for row in viewer_rows
+    ]
+    return jsonify(view_count=view_count, viewers=viewers)
 
 
 @app.route("/posts/<int:post_id>/like", methods=["POST"])
@@ -1740,36 +2199,34 @@ def add_comment(post_id):
             )
     if push_notification:
         send_push_notification(*push_notification)
-    return redirect(url_for("home"))
+    return redirect(f"{url_for('home')}#comments-{post_id}")
 
 
-def send_post_media(filename, as_attachment):
+def send_post_media(filename, as_attachment, optimized=False):
     if current_user() is None:
         return redirect(url_for("login"))
     with get_db() as connection:
         media = connection.execute(
-            "SELECT media_filename, media_original_name FROM posts WHERE media_filename = ? LIMIT 1",
+            "SELECT media_filename, media_original_name, media_kind FROM posts WHERE media_filename = ? LIMIT 1",
             (filename,),
         ).fetchone()
         if media is None:
             media = connection.execute(
-                """SELECT media_filename, media_filename AS media_original_name
+                """SELECT media_filename, media_filename AS media_original_name, media_kind
                    FROM stories WHERE media_filename = ? AND created_at >= ? LIMIT 1""",
                 (filename, (datetime.now(timezone.utc) - timedelta(hours=24)).isoformat()),
             ).fetchone()
     if media is None:
         abort(404)
 
-    return send_uploaded_file(
-        media["media_filename"],
-        as_attachment=as_attachment,
-        download_name=media["media_original_name"] or media["media_filename"],
-    )
+    if optimized and media["media_kind"] == "image" and not as_attachment:
+        return send_optimized_uploaded_file(media["media_filename"])
+    return send_uploaded_file(media["media_filename"], as_attachment=as_attachment, download_name=media["media_original_name"] or media["media_filename"])
 
 
 @app.route("/media/<filename>")
 def view_media(filename):
-    return send_post_media(filename, as_attachment=False)
+    return send_post_media(filename, as_attachment=False, optimized=request.args.get("optimized") == "1")
 
 
 @app.route("/download/<filename>")
