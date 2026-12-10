@@ -32,10 +32,6 @@
         <i class="fa-icon fa-solid fa-bell" aria-hidden="true"></i>
         {% if unread_notification_count %}<span class="unread-count-badge notification-count">{% if unread_notification_count > 99 %}99+{% else %}{{ unread_notification_count }}{% endif %}</span>{% endif %}
       </a>
-      <a class="message-bell" data-count-url="{{ url_for('unread_message_count_api') }}" data-badge-class="message-count" data-label="Messages" href="{{ url_for('messages') }}" aria-label="Messages{% if unread_message_count %}, {{ unread_message_count }} unread{% endif %}" title="Messages">
-        <i class="fa-icon fa-solid fa-message" aria-hidden="true"></i>
-        {% if unread_message_count %}<span class="unread-count-badge message-count">{% if unread_message_count > 99 %}99+{% else %}{{ unread_message_count }}{% endif %}</span>{% endif %}
-      </a>
       {% if user.id in story_owner_index %}
       <button class="header-avatar-link header-avatar-story-link" type="button" data-open-story data-story-owner-avatar data-owner-index="{{ story_owner_index[user.id] }}" aria-label="View your story">
       {% else %}

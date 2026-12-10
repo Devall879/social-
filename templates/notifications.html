@@ -23,10 +23,6 @@
         <i class="fa-icon fa-solid fa-bell" aria-hidden="true"></i>
         {% if unread_notification_count %}<span class="unread-count-badge notification-count">{% if unread_notification_count > 99 %}99+{% else %}{{ unread_notification_count }}{% endif %}</span>{% endif %}
       </a>
-      <a class="message-bell" data-count-url="{{ url_for('unread_message_count_api') }}" data-badge-class="message-count" data-label="Messages" href="{{ url_for('messages') }}" aria-label="Messages{% if unread_message_count %}, {{ unread_message_count }} unread{% endif %}" title="Messages">
-        <i class="fa-icon fa-solid fa-message" aria-hidden="true"></i>
-        {% if unread_message_count %}<span class="unread-count-badge message-count">{% if unread_message_count > 99 %}99+{% else %}{{ unread_message_count }}{% endif %}</span>{% endif %}
-      </a>
       <a class="header-avatar-link" href="{{ url_for('profile_page', username=user.username) }}" aria-label="View your profile">
         <span class="header-avatar" aria-hidden="true">{% if user.profile_image_filename %}<img src="{{ url_for('serve_avatar', filename=user.profile_image_filename) }}" alt="">{% else %}{{ user.display_name[:1]|upper }}{% endif %}</span>
       </a>

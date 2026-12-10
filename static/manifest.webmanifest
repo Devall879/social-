@@ -2,11 +2,11 @@
   "id": "/home",
   "name": "gather",
   "short_name": "gather",
-  "start_url": "/home",
+  "start_url": "/",
   "scope": "/",
   "display": "standalone",
-  "background_color": "#f5f6fa",
-  "theme_color": "#f5f6fa",
+  "background_color": "#151719",
+  "theme_color": "#151719",
   "icons": [
     {
       "src": "/static/gather-icon.svg",

@@ -21,11 +21,11 @@
         <span class="brand-mark" aria-hidden="true"><span></span><span></span><span></span><span></span></span>
         <span>gather</span>
       </a>
-      <p class="welcome-kicker">YOUR PEOPLE, A LITTLE CLOSER</p>
+      
       <h1>Find new friends<br>with <em>gather.</em></h1>
       <p class="welcome-description">Share your everyday moments and meet people who make the little things feel special.</p>
-      <a class="welcome-button" href="{{ url_for('register') }}">Get Started</a>
-      <p class="welcome-signin">Already have an account? <a href="{{ url_for('login') }}">Sign In</a></p>
+      <a class="welcome-button" href="{{ url_for('launch_app') if is_authenticated else url_for('register') }}">{{ 'Continue to Gather' if is_authenticated else 'Get Started' }}</a>
+      {% if not is_authenticated %}<p class="welcome-signin">Already have an account? <a href="{{ url_for('login') }}">Sign In</a></p>{% endif %}
     </section>
   </main>
 </body>
