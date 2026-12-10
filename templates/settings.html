@@ -71,6 +71,17 @@
 
       <button class="settings-save-button" type="submit">Save settings</button>
     </form>
+
+    <section class="settings-card settings-signout-card" aria-labelledby="settings-signout-title">
+      <div class="settings-section-heading">
+        <span aria-hidden="true"><i class="fa-icon fa-solid fa-right-from-bracket"></i></span>
+        <div><h2 id="settings-signout-title">Sign out</h2><p>Sign out of your Gather account on this device.</p></div>
+      </div>
+      <form method="post" action="{{ url_for('logout') }}">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        <button class="settings-signout-button" type="submit">Log out</button>
+      </form>
+    </section>
   </main>
 </body>
 </html>

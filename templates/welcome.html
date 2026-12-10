@@ -1,0 +1,32 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#151719">
+  <title>Welcome to gather</title>
+  <link rel="stylesheet" href="{{ url_for('static', filename='auth.css') }}">
+</head>
+<body class="welcome-page">
+  <main class="welcome-shell">
+    <div class="welcome-art" aria-hidden="true">
+      <div class="welcome-orbit welcome-orbit-one"></div>
+      <div class="welcome-orbit welcome-orbit-two"></div>
+      <div class="welcome-orbit welcome-orbit-three"></div>
+      
+    </div>
+
+    <section class="welcome-content">
+      <a class="welcome-wordmark" href="{{ url_for('index') }}" aria-label="gather home">
+        <span class="brand-mark" aria-hidden="true"><span></span><span></span><span></span><span></span></span>
+        <span>gather</span>
+      </a>
+      <p class="welcome-kicker">YOUR PEOPLE, A LITTLE CLOSER</p>
+      <h1>Find new friends<br>with <em>gather.</em></h1>
+      <p class="welcome-description">Share your everyday moments and meet people who make the little things feel special.</p>
+      <a class="welcome-button" href="{{ url_for('register') }}">Get Started</a>
+      <p class="welcome-signin">Already have an account? <a href="{{ url_for('login') }}">Sign In</a></p>
+    </section>
+  </main>
+</body>
+</html>

@@ -28,6 +28,10 @@
 .settings-notifications-card > a:hover { text-decoration: underline; text-underline-offset: 3px; }
 .settings-save-button { min-height: 40px; justify-self: end; padding: 0 17px; border: 0; border-radius: 9px; color: #fff; background: #6650d9; cursor: pointer; font-size: 10px; font-weight: 700; }
 .settings-save-button:hover { background: #5140bc; }
+.settings-signout-card { margin-top: 14px; }
+.settings-signout-card form { display: flex; justify-content: flex-end; margin-top: 14px; }
+.settings-signout-button { min-height: 38px; padding: 0 16px; border: 1px solid #f0caca; border-radius: 9px; color: #a44747; background: #fff8f8; cursor: pointer; font-size: 10px; font-weight: 700; }
+.settings-signout-button:hover { border-color: #e8aaaa; color: #913737; background: #fff0f0; }
 @media (max-width: 600px) {
   .settings-header-nav { margin-left: auto; gap: 0; }
   .settings-header-nav a { gap: 5px; padding: 8px; font-size: 0; }
@@ -37,4 +41,6 @@
   .settings-card { padding: 14px; border-radius: 13px; }
   .setting-row { min-height: 72px; }
   .settings-save-button { width: 100%; }
+  .settings-signout-card form { justify-content: stretch; }
+  .settings-signout-button { width: 100%; min-height: 42px; }
 }

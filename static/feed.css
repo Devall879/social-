@@ -1,16 +1,19 @@
 :root { --feed-paper: #f7f5f2; --feed-card: #fff; --feed-ink: #302a35; --feed-muted: #8e8791; --feed-line: #ebe7ea; --feed-purple: #745093; --feed-lime: #d9f36a; }
 
 .feed-page { min-height: 100vh; background: var(--feed-paper); color: var(--feed-ink); }
-.login-preloader { position: fixed; z-index: 9999; inset: 0; display: grid; place-items: center; overflow: hidden; background: radial-gradient(circle at 50% 42%, #463652 0, #2d2436 35%, #211a2b 76%); color: #fff; opacity: 1; visibility: visible; transition: opacity .48s ease, visibility .48s ease; }
-.login-preloader::before, .login-preloader::after { content: ''; position: absolute; width: min(70vw, 520px); aspect-ratio: 1; border: 1px solid rgba(255,255,255,.055); border-radius: 50%; pointer-events: none; }
-.login-preloader::before { transform: scale(.72); }.login-preloader::after { transform: scale(1.08); }
+.login-preloader { position: fixed; z-index: 9999; inset: 0; display: grid; place-items: center; overflow: hidden; background: linear-gradient(180deg, #151719 0%, #171b23 63%, #1d2738 100%); color: #3d8df5; opacity: 1; visibility: visible; transition: opacity .35s ease, visibility .35s ease; }
 .login-preloader.is-done { opacity: 0; visibility: hidden; pointer-events: none; }
-.login-preloader-content { position: relative; z-index: 1; display: grid; justify-items: center; gap: 17px; }
-.login-preloader-g { display: grid; place-items: center; color: rgba(255,255,255,.15); font: 800 clamp(150px, 27vw, 230px)/.82 'Manrope', 'Segoe UI', sans-serif; letter-spacing: -.08em; text-shadow: 0 12px 65px rgba(0,0,0,.2); }
-.login-preloader-g-base, .login-preloader-g-fill { grid-area: 1 / 1; }
-.login-preloader-g-fill { color: var(--feed-lime); clip-path: inset(100% 0 0); animation: login-g-fill 1.45s cubic-bezier(.22,1,.36,1) forwards; }
-.login-preloader-content p { margin: 0; color: rgba(255,255,255,.78); font: 600 11px 'DM Sans', 'Segoe UI', sans-serif; letter-spacing: .12em; text-transform: uppercase; }
-@keyframes login-g-fill { to { clip-path: inset(0); } }
+.login-preloader-content { position: relative; z-index: 1; display: grid; justify-items: center; gap: 10px; }
+.login-preloader-word { display: flex; margin: 0; color: #3d8df5; font: 750 clamp(42px, 11vw, 58px)/1 Roboto, -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif; letter-spacing: -.075em; }
+.login-preloader-word span { display: inline-block; animation: login-letter-ripple 1.15s ease-in-out infinite; }
+.login-preloader-word span:nth-child(1) { animation-delay: 0s; }
+.login-preloader-word span:nth-child(2) { animation-delay: .09s; }
+.login-preloader-word span:nth-child(3) { animation-delay: .18s; }
+.login-preloader-word span:nth-child(4) { animation-delay: .27s; }
+.login-preloader-word span:nth-child(5) { animation-delay: .36s; }
+.login-preloader-word span:nth-child(6) { animation-delay: .45s; }
+.login-preloader-label { margin: 0; color: #a3a6ae; font: 500 11px 'DM Sans', 'Segoe UI', sans-serif; letter-spacing: .14em; }
+@keyframes login-letter-ripple { 0%, 60%, 100% { transform: translateY(0); } 30% { transform: translateY(-9px); } }
 .feed-header { height: 72px; position: sticky; z-index: 10; top: 0; display: flex; align-items: center; justify-content: space-between; padding: 0 max(28px, calc((100vw - 1180px) / 2)); border-bottom: 1px solid #eeeaed; background: rgba(255,255,255,.93); backdrop-filter: blur(16px); }
 .feed-header .brand { font-size: 22px; }
 .header-avatar-link { display: block; border-radius: 50%; }
@@ -136,7 +139,7 @@
 }
 @media (prefers-reduced-motion: reduce) {
   .feed-page *, .feed-page *::before, .feed-page *::after { scroll-behavior: auto !important; transition-duration: .01ms !important; animation-duration: .01ms !important; }
-  .login-preloader-g-fill { animation-duration: .01ms !important; }
+  .login-preloader-word span { animation: none !important; transform: none; }
 }
 
 /* App-like feed, story shelf and Instagram-style post cards. */

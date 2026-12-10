@@ -3,41 +3,23 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="theme-color" content="#f7f5f2">
+  <meta name="theme-color" content="#0d0d0e">
   <title>{{ profile_user.display_name }}'s profile · gather</title>
   <link rel="stylesheet" href="{{ url_for('static', filename='auth.css') }}">
   <link rel="stylesheet" href="{{ url_for('static', filename='feed.css') }}">
   <link rel="stylesheet" href="{{ url_for('static', filename='profile.css') }}">
 </head>
 <body class="feed-page profile-page" id="top" data-data-saver="{{ 'true' if app_settings.data_saver else 'false' }}" data-autoplay-videos="{{ 'true' if app_settings.autoplay_videos else 'false' }}" data-reduce-motion="{{ 'true' if app_settings.reduce_motion else 'false' }}">
-  <header class="feed-header">
-    <a class="brand brand-dark" href="{{ url_for('home') }}" aria-label="gather home">
-      <span class="brand-mark" aria-hidden="true"><span></span><span></span><span></span><span></span></span>
-      <span>gather</span>
-    </a>
-    <a class="header-find-people" href="{{ url_for('people_directory') }}">People <span aria-hidden="true"><i class="fa-icon fa-solid fa-arrow-up-right-from-square" aria-hidden="true"></i></span></a>
-    <div class="header-message"><span class="header-spark" aria-hidden="true"><i class="fa-icon fa-solid fa-sparkles" aria-hidden="true"></i></span> a softer corner of the internet</div>
-    <div class="header-account">
-      <a class="notification-bell" data-count-url="{{ url_for('notification_count_api') }}" data-badge-class="notification-count" data-label="Notifications" href="{{ url_for('notification_center') }}" aria-label="Notifications{% if unread_notification_count %}, {{ unread_notification_count }} unread{% endif %}" title="Notifications">
-        <i class="fa-icon fa-solid fa-bell" aria-hidden="true"></i>
-        {% if unread_notification_count %}<span class="unread-count-badge notification-count">{% if unread_notification_count > 99 %}99+{% else %}{{ unread_notification_count }}{% endif %}</span>{% endif %}
-      </a>
-      <a class="message-bell" data-count-url="{{ url_for('unread_message_count_api') }}" data-badge-class="message-count" data-label="Messages" href="{{ url_for('messages') }}" aria-label="Messages{% if unread_message_count %}, {{ unread_message_count }} unread{% endif %}" title="Messages">
-        <i class="fa-icon fa-solid fa-message" aria-hidden="true"></i>
-        {% if unread_message_count %}<span class="unread-count-badge message-count">{% if unread_message_count > 99 %}99+{% else %}{{ unread_message_count }}{% endif %}</span>{% endif %}
-      </a>
-      <a class="header-avatar-link" href="{{ url_for('profile_page', username=user.username) }}" aria-label="View your profile">
-        <span class="header-avatar" aria-hidden="true">
-          {% if user.profile_image_filename %}<img src="{{ url_for('serve_avatar', filename=user.profile_image_filename) }}" alt="">
-          {% else %}{{ user.display_name[:1]|upper }}{% endif %}
-        </span>
-      </a>
-      <span class="header-username">{{ user.username }}</span>
-      <form method="post" action="{{ url_for('logout') }}">
-        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-        <button class="header-logout" type="submit">Log out</button>
-      </form>
-    </div>
+  <header class="profile-topbar">
+    <a class="profile-topbar-circle" href="{{ url_for('home') }}" aria-label="Back to feed"><i class="fa-icon fa-solid fa-arrow-left" aria-hidden="true"></i></a>
+    <details class="profile-options">
+      <summary class="profile-topbar-circle" aria-label="Profile options"><i class="fa-icon fa-solid fa-ellipsis" aria-hidden="true"></i></summary>
+      <nav class="profile-options-menu" aria-label="Profile options">
+        <a href="{{ url_for('home') }}">Home feed</a>
+        <a href="{{ url_for('messages') }}">Messages</a>
+        {% if is_own_profile %}<a href="{{ url_for('settings_page') }}">Settings</a>{% endif %}
+      </nav>
+    </details>
   </header>
 
   {% with messages = get_flashed_messages(with_categories=true) %}
@@ -53,16 +35,7 @@
   {% endwith %}
 
   <main class="profile-layout">
-    <a class="profile-back-link" href="{{ url_for('home') }}"><span aria-hidden="true"><i class="fa-icon fa-solid fa-arrow-left" aria-hidden="true"></i></span> Back to your feed</a>
-
     <section class="profile-hero-card">
-      <div class="profile-banner" aria-hidden="true">
-        <span class="profile-banner-orbit orbit-a"></span>
-        <span class="profile-banner-orbit orbit-b"></span>
-        <span class="profile-banner-spark spark-a"><i class="fa-icon fa-solid fa-sparkles" aria-hidden="true"></i></span>
-        <span class="profile-banner-spark spark-b"><i class="fa-icon fa-solid fa-star" aria-hidden="true"></i></span>
-        <span class="profile-banner-spark spark-c"><i class="fa-icon fa-solid fa-sparkles" aria-hidden="true"></i></span>
-      </div>
       <div class="profile-identity-row">
         <div class="profile-large-avatar" aria-label="Profile photo">
           {% if profile_user.profile_image_filename %}
@@ -70,35 +43,71 @@
           {% else %}<span aria-hidden="true">{{ profile_user.display_name[:1]|upper }}</span>{% endif %}
         </div>
         <div class="profile-identity">
-          <p class="profile-eyebrow">YOUR LITTLE CORNER</p>
           <h1>{{ profile_user.display_name }}</h1>
           <p class="profile-handle">@{{ profile_user.username }}</p>
-        </div>
-        <div class="profile-primary-action">
+          {% if profile_user.bio %}
+            <p class="profile-bio">{{ profile_user.bio }}</p>
+          {% elif is_own_profile %}
+            <p class="profile-bio profile-bio-placeholder">Add a short bio so people can get to know you.</p>
+          {% endif %}
           {% if is_own_profile %}
-            <a class="profile-edit-link" href="#profile-photo">Edit profile photo <span aria-hidden="true"><i class="fa-icon fa-solid fa-arrow-down" aria-hidden="true"></i></span></a>
-          {% else %}
-            <div class="profile-other-actions">
-              <form method="post" action="{{ url_for('start_conversation', user_id=profile_user.id) }}">
+            <details class="profile-bio-editor" id="profile-bio-editor">
+              <summary>{% if profile_user.bio %}Edit bio{% else %}Add your bio{% endif %}</summary>
+              <form method="post" action="{{ url_for('update_profile_bio') }}">
                 <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-                <button class="message-profile-link" type="submit">Message</button>
+                <label class="sr-only" for="profile-bio-input">Your bio</label>
+                <textarea id="profile-bio-input" name="bio" maxlength="160" placeholder="A little about you…">{{ profile_user.bio or '' }}</textarea>
+                <div class="profile-bio-form-footer"><span>Up to 160 characters</span><button type="submit">Save bio</button></div>
               </form>
-              <form method="post" action="{{ url_for('toggle_follow', user_id=profile_user.id) }}">
-                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-                <button class="follow-button {% if is_following %}following{% endif %}" type="submit" aria-pressed="{{ 'true' if is_following else 'false' }}">
-                  {% if is_following %}<span aria-hidden="true"><i class="fa-icon fa-solid fa-check" aria-hidden="true"></i></span> Following · unfollow{% else %}<span aria-hidden="true"><i class="fa-icon fa-solid fa-plus" aria-hidden="true"></i></span> Follow{% endif %}
-                </button>
-              </form>
-            </div>
+            </details>
           {% endif %}
         </div>
       </div>
 
       <div class="profile-stats-row">
-        <div class="profile-stat-block"><strong>{{ posts|length }}</strong><span>{% if posts|length == 1 %}post{% else %}posts{% endif %}</span></div>
         <a class="profile-stat-block" href="#followers"><strong>{{ follower_count }}</strong><span>{% if follower_count == 1 %}follower{% else %}followers{% endif %}</span></a>
         <a class="profile-stat-block" href="#following"><strong>{{ following_count }}</strong><span>following</span></a>
+        <div class="profile-stat-block"><strong>{{ posts|length }}</strong><span>posts</span></div>
       </div>
+
+      <div class="profile-primary-action">
+        {% if is_own_profile %}
+          <a class="profile-edit-link" href="#profile-bio-editor">Edit Profile</a>
+        {% else %}
+          <div class="profile-other-actions">
+            <form method="post" action="{{ url_for('start_conversation', user_id=profile_user.id) }}">
+              <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+              <button class="message-profile-link" type="submit" aria-label="Message {{ profile_user.display_name }}"><i class="fa-icon fa-solid fa-message" aria-hidden="true"></i></button>
+            </form>
+            <form method="post" action="{{ url_for('toggle_follow', user_id=profile_user.id) }}">
+              <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+              <button class="follow-button {% if is_following %}following{% endif %}" type="submit" aria-pressed="{{ 'true' if is_following else 'false' }}">
+                {% if is_following %}Following{% else %}Follow{% endif %}
+              </button>
+            </form>
+          </div>
+        {% endif %}
+      </div>
+
+      {% if posts %}
+        <section class="profile-highlights" aria-label="Recent highlights">
+          <div class="profile-highlights-row">
+            {% for post in posts[:3] %}
+              <a class="profile-highlight-card" href="#post-{{ post.id }}">
+                {% if post.media_kind == 'image' %}
+                  <img src="{{ url_for('view_media', filename=post.media_filename, optimized=1) }}" alt="" loading="lazy" decoding="async">
+                {% elif post.media_kind == 'video' %}
+                  <span class="profile-highlight-fallback"><i class="fa-icon fa-solid fa-play" aria-hidden="true"></i></span>
+                {% else %}
+                  <span class="profile-highlight-fallback profile-highlight-quote">{{ post.caption }}</span>
+                {% endif %}
+                <span class="profile-highlight-shade"></span>
+                <span class="profile-highlight-label">{% if post.caption %}{{ post.caption[:24] }}{% else %}Moment {{ loop.index }}{% endif %}</span>
+              </a>
+            {% endfor %}
+          </div>
+        </section>
+      {% endif %}
 
       {% if is_own_profile %}
         <nav class="profile-collection-links" aria-label="Your saved and archived posts">
@@ -110,7 +119,7 @@
 
       {% if is_own_profile %}
         <div class="profile-photo-editor" id="profile-photo">
-          <div class="photo-editor-heading"><div><h2>Make it yours</h2><p>Choose a photo your people will recognize.</p></div><span aria-hidden="true"><i class="fa-icon fa-solid fa-sparkles" aria-hidden="true"></i></span></div>
+          <div class="photo-editor-heading"><div><h2>Profile photo</h2><p>Choose a photo your people will recognize.</p></div><span aria-hidden="true"><i class="fa-icon fa-solid fa-camera" aria-hidden="true"></i></span></div>
           <div class="photo-editor-actions">
             <form class="avatar-upload-form" method="post" action="{{ url_for('update_profile_picture') }}" enctype="multipart/form-data">
               <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
@@ -132,17 +141,17 @@
 
     <div class="profile-lower-grid">
       <section class="profile-posts-section">
-        <div class="profile-section-heading"><div><p class="profile-eyebrow">LITTLE MOMENTS</p><h2>{{ 'Your posts' if is_own_profile else 'Posts' }}</h2></div><span>{{ posts|length }} shared</span></div>
+        <div class="profile-section-heading"><h2>Posts</h2><span>{{ posts|length }} posts</span></div>
         {% if posts %}
           <div class="profile-post-grid">
             {% for post in posts %}
-              <article class="profile-post-card">
+              <article class="profile-post-card" id="post-{{ post.id }}">
                 {% if post.media_kind == 'image' %}
                   <div class="profile-post-media"><img src="{{ url_for('view_media', filename=post.media_filename, optimized=1) }}" alt="Photo by {{ profile_user.display_name }}" loading="lazy" decoding="async" fetchpriority="low"></div>
                 {% elif post.media_kind == 'video' %}
                   <div class="profile-post-media"><video data-lazy-video data-autoplay="{{ 'true' if app_settings.autoplay_videos and not app_settings.data_saver else 'false' }}" muted loop playsinline preload="none"><source data-src="{{ url_for('view_media', filename=post.media_filename) }}" type="{% if post.media_filename.endswith('.webm') %}video/webm{% else %}video/mp4{% endif %}"></video><button class="media-play-toggle" type="button" data-video-toggle aria-label="Play video" {% if app_settings.autoplay_videos and not app_settings.data_saver %}hidden{% endif %}><i class="fa-icon fa-solid fa-play" aria-hidden="true"></i></button><span class="video-post-label">VIDEO</span></div>
                 {% else %}
-                  <div class="profile-text-post"><span aria-hidden="true"><i class="fa-icon fa-solid fa-sparkles" aria-hidden="true"></i></span><p>{{ post.caption }}</p></div>
+                  <div class="profile-post-media profile-text-media"><div class="profile-text-post"><span aria-hidden="true"><i class="fa-icon fa-solid fa-sparkles" aria-hidden="true"></i></span><p>{{ post.caption }}</p></div></div>
                 {% endif %}
                 {% if post.media_kind and post.caption %}<p class="profile-post-caption">{{ post.caption }}</p>{% endif %}
                 <div class="profile-post-engagement" aria-label="Post engagement">

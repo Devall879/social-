@@ -151,7 +151,8 @@ def init_sqlite_db():
                 email TEXT NOT NULL COLLATE NOCASE UNIQUE,
                 password_hash TEXT NOT NULL,
                 created_at TEXT NOT NULL,
-                profile_image_filename TEXT
+                profile_image_filename TEXT,
+                bio TEXT NOT NULL DEFAULT ''
             )
             """
         )
@@ -160,6 +161,8 @@ def init_sqlite_db():
         }
         if "profile_image_filename" not in user_columns:
             connection.execute("ALTER TABLE users ADD COLUMN profile_image_filename TEXT")
+        if "bio" not in user_columns:
+            connection.execute("ALTER TABLE users ADD COLUMN bio TEXT NOT NULL DEFAULT ''")
         connection.execute(
             """
             CREATE TABLE IF NOT EXISTS posts (
@@ -330,12 +333,14 @@ def init_postgres_db():
                 email TEXT NOT NULL UNIQUE,
                 password_hash TEXT NOT NULL,
                 created_at TEXT NOT NULL,
-                profile_image_filename TEXT
+                profile_image_filename TEXT,
+                bio TEXT NOT NULL DEFAULT ''
             )"""
         )
         connection.execute(
             "ALTER TABLE users ADD COLUMN IF NOT EXISTS profile_image_filename TEXT"
         )
+        connection.execute("ALTER TABLE users ADD COLUMN IF NOT EXISTS bio TEXT NOT NULL DEFAULT ''")
         connection.execute(
             """CREATE TABLE IF NOT EXISTS posts (
                 id BIGSERIAL PRIMARY KEY,
@@ -719,6 +724,19 @@ def render_auth(mode, **values):
     return render_template("auth.html", mode=mode, **values)
 
 
+def mark_onboarding_seen(response):
+    response.set_cookie(
+        "gather_onboarding_seen",
+        "1",
+        max_age=60 * 60 * 24 * 365,
+        httponly=True,
+        secure=app.config["SESSION_COOKIE_SECURE"],
+        samesite="Lax",
+        path="/",
+    )
+    return response
+
+
 def detect_media_kind(upload, extension):
     """Check the file signature rather than trusting the uploaded extension alone."""
     header = upload.stream.read(12)
@@ -898,7 +916,10 @@ def get_upload_size(upload):
 def index():
     if session.get("user_id"):
         return redirect(url_for("home"))
-    return redirect(url_for("login"))
+    if request.cookies.get("gather_onboarding_seen") == "1":
+        return redirect(url_for("login"))
+    response = app.make_response(render_template("welcome.html"))
+    return mark_onboarding_seen(response)
 
 
 @app.route("/login", methods=["GET", "POST"])
@@ -925,7 +946,7 @@ def login():
                 session["user_id"] = user["id"]
                 session["show_login_preloader"] = True
                 csrf_token()
-                return redirect(url_for("home"))
+                return mark_onboarding_seen(redirect(url_for("home")))
             flash("We couldn't find a match for that email and password.", "error")
 
     return render_auth("login", email=email)
@@ -983,7 +1004,7 @@ def register():
                 session.clear()
                 session["user_id"] = user_id
                 csrf_token()
-                return redirect(url_for("home"))
+                return mark_onboarding_seen(redirect(url_for("home")))
 
     return render_auth("register", **values)
 
@@ -1155,7 +1176,7 @@ def profile_page(username):
 
     with get_db() as connection:
         profile_user = connection.execute(
-            """SELECT id, display_name, username, profile_image_filename
+            """SELECT id, display_name, username, profile_image_filename, bio
                FROM users WHERE lower(username) = lower(?)""",
             (username,),
         ).fetchone()
@@ -1202,6 +1223,26 @@ def profile_page(username):
         is_following=is_following,
         app_settings=app_settings,
     )
+
+
+@app.route("/profile/bio", methods=["POST"])
+def update_profile_bio():
+    user = current_user()
+    if user is None:
+        return redirect(url_for("login"))
+    if not valid_csrf():
+        flash("That form has expired. Please try again.", "error")
+        return redirect(url_for("profile_page", username=user["username"]))
+
+    bio = request.form.get("bio", "").strip()
+    if len(bio) > 160:
+        flash("Keep your bio to 160 characters or fewer.", "error")
+        return redirect(url_for("profile_page", username=user["username"]))
+
+    with get_db() as connection:
+        connection.execute("UPDATE users SET bio = ? WHERE id = ?", (bio, user["id"]))
+    flash("Your bio has been updated.", "success")
+    return redirect(url_for("profile_page", username=user["username"]))
 
 
 @app.route("/people")

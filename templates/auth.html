@@ -3,64 +3,25 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="theme-color" content="#211a2b">
-  <title>{% if mode == 'login' %}Log in{% else %}Create your account{% endif %} · gather</title>
+  <meta name="theme-color" content="#151719">
+  <title>{% if mode == 'login' %}Sign in{% else %}Sign up{% endif %} · gather</title>
   <link rel="stylesheet" href="{{ url_for('static', filename='auth.css') }}">
 </head>
 <body class="auth-page {{ mode }}-page">
   <main class="auth-shell">
-    <section class="story-panel" aria-label="About gather">
-      <a class="brand brand-light" href="{{ url_for('index') }}" aria-label="gather home">
-        <span class="brand-mark" aria-hidden="true"><span></span><span></span><span></span><span></span></span>
-        <span>gather</span>
-      </a>
-
-      <div class="story-content">
-        <p class="eyebrow"><span class="eyebrow-dot"></span> A little more connected</p>
-        <h1>Make room for<br>the <em>good stuff.</em></h1>
-        <p class="story-description">A place for your people, your ideas, and all the small moments in between.</p>
-
-        <div class="social-scene" aria-label="A preview of a community post">
-          <div class="orbit orbit-one"></div>
-          <div class="orbit orbit-two"></div>
-          <div class="scene-spark spark-one"><i class="fa-icon fa-solid fa-sparkles" aria-hidden="true"></i></div>
-          <div class="scene-spark spark-two"><i class="fa-icon fa-solid fa-star" aria-hidden="true"></i></div>
-          <div class="mini-avatar avatar-one" aria-hidden="true">M</div>
-          <div class="mini-avatar avatar-two" aria-hidden="true">J</div>
-          <div class="mini-avatar avatar-three" aria-hidden="true">A</div>
-          <article class="preview-card">
-            <div class="preview-topline">
-              <div class="preview-avatar">S</div>
-              <div><strong>Sam Rivera</strong><span>@sam.rivera · 2h</span></div>
-              <span class="preview-menu" aria-hidden="true">···</span>
-            </div>
-            <p>Found a tiny bookshop tucked behind the flower market. This is your sign to take the long way home. <i class="fa-icon fa-solid fa-seedling" aria-hidden="true"></i></p>
-            <div class="preview-photo" aria-hidden="true">
-              <span class="sun"></span><span class="window window-one"></span><span class="window window-two"></span>
-              <span class="plant plant-one"></span><span class="plant plant-two"></span>
-            </div>
-            <div class="preview-reactions"><span><i class="fa-icon fa-regular fa-heart" aria-hidden="true"></i> &nbsp;24</span><span><i class="fa-icon fa-regular fa-comment" aria-hidden="true"></i> &nbsp;8 replies</span><span class="reaction-hearts"><i class="fa-icon fa-solid fa-heart" aria-hidden="true"></i> <i class="fa-icon fa-solid fa-star" aria-hidden="true"></i></span></div>
-          </article>
-          <div class="scene-note"><span class="note-heart"><i class="fa-icon fa-solid fa-heart" aria-hidden="true"></i></span><span>little moments,<br><strong>shared together</strong></span></div>
-        </div>
-      </div>
-
-      <p class="story-footer">A softer corner of the internet <span>•</span> Made for real life</p>
-    </section>
-
-    <section class="form-panel">
-      <div class="mobile-brand">
-        <a class="brand brand-dark" href="{{ url_for('index') }}" aria-label="gather home">
+    <section class="form-panel" aria-labelledby="auth-title">
+      <div class="form-wrap">
+        <a class="auth-wordmark" href="{{ url_for('index') }}" aria-label="gather home">
           <span class="brand-mark" aria-hidden="true"><span></span><span></span><span></span><span></span></span>
           <span>gather</span>
         </a>
-      </div>
 
-      <div class="form-wrap">
         <div class="form-heading">
-          <p class="form-kicker">{% if mode == 'login' %}YOUR PEOPLE MISSED YOU{% else %}COME ON IN{% endif %}</p>
-          <h2>{% if mode == 'login' %}Welcome back<span class="heading-period">.</span>{% else %}Find your people<span class="heading-period">.</span>{% endif %}</h2>
-          <p class="form-subtitle">{% if mode == 'login' %}Pick up right where you left off.{% else %}Make a little space for the good stuff.{% endif %}</p>
+          <h1 id="auth-title">{% if mode == 'login' %}Sign In{% else %}Sign Up{% endif %}</h1>
+          <p class="form-subtitle">
+            {% if mode == 'login' %}Create an account{% else %}Already have an account?{% endif %}
+            {% if mode == 'login' %}<a href="{{ url_for('register') }}">Sign Up</a>{% else %}<a href="{{ url_for('login') }}">Sign In</a>{% endif %}
+          </p>
         </div>
 
         {% with messages = get_flashed_messages(with_categories=true) %}
@@ -68,7 +29,7 @@
             <div class="flash-list" aria-live="polite">
               {% for category, message in messages %}
                 <div class="flash flash-{{ category }}" role="alert">
-                  <span class="flash-icon" aria-hidden="true">{% if category == 'success' %}<i class="fa-icon fa-solid fa-check" aria-hidden="true"></i>{% else %}!{% endif %}</span>
+                  <span class="flash-icon" aria-hidden="true">{% if category == 'success' %}✓{% else %}!{% endif %}</span>
                   {{ message }}
                 </div>
               {% endfor %}
@@ -82,67 +43,60 @@
             <div class="field">
               <label for="email">Email address</label>
               <div class="input-wrap">
-                <i class="fa-icon field-icon fa-solid fa-envelope" aria-hidden="true"></i>
                 <input id="email" name="email" type="email" value="{{ email|default('') }}" placeholder="you@example.com" autocomplete="email" maxlength="254" required autofocus>
               </div>
             </div>
             <div class="field">
-              <div class="label-row"><label for="password">Password</label></div>
+              <label for="password">Password</label>
               <div class="input-wrap">
-                <i class="fa-icon field-icon fa-solid fa-lock" aria-hidden="true"></i>
                 <input id="password" name="password" type="password" placeholder="Your password" autocomplete="current-password" maxlength="128" required>
                 <button class="password-toggle" type="button" data-toggle-password="password" aria-label="Show password">Show</button>
               </div>
             </div>
-            <button class="submit-button" type="submit">Log in <span aria-hidden="true"><i class="fa-icon fa-solid fa-arrow-right" aria-hidden="true"></i></span></button>
+            <button class="submit-button" type="submit">Let’s Go</button>
           </form>
-          <p class="switch-prompt">New around here? <a href="{{ url_for('register') }}">Create an account <span aria-hidden="true"><i class="fa-icon fa-solid fa-arrow-up-right-from-square" aria-hidden="true"></i></span></a></p>
         {% else %}
           <form class="auth-form register-form" method="post" action="{{ url_for('register') }}">
             <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
             <div class="field">
-              <label for="name">Your name</label>
+              <label for="name">Name</label>
               <div class="input-wrap">
-                <i class="fa-icon field-icon fa-solid fa-user" aria-hidden="true"></i>
-                <input id="name" name="name" type="text" value="{{ name|default('') }}" placeholder="How should we call you?" autocomplete="name" maxlength="80" required autofocus>
+                <input id="name" name="name" type="text" value="{{ name|default('') }}" placeholder="Your name" autocomplete="name" maxlength="80" required autofocus>
               </div>
             </div>
             <div class="field">
-              <label for="username">Username <span class="label-hint">— your little corner</span></label>
+              <label for="username">Username</label>
               <div class="input-wrap">
                 <span class="at-sign" aria-hidden="true">@</span>
-                <input id="username" name="username" type="text" value="{{ username|default('') }}" placeholder="yourname" autocomplete="username" minlength="3" maxlength="20" pattern="[A-Za-z0-9_]{3,20}" title="Use 3–20 letters, numbers, or underscores" required>
+                <input id="username" name="username" type="text" value="{{ username|default('') }}" placeholder="yourname" autocomplete="username" minlength="3" maxlength="20" pattern="[A-Za-z0-9_]{3,20}" title="Use 3 to 20 letters, numbers, or underscores" required>
               </div>
             </div>
             <div class="field">
               <label for="email">Email address</label>
               <div class="input-wrap">
-                <i class="fa-icon field-icon fa-solid fa-envelope" aria-hidden="true"></i>
                 <input id="email" name="email" type="email" value="{{ email|default('') }}" placeholder="you@example.com" autocomplete="email" maxlength="254" required>
               </div>
             </div>
             <div class="field">
-              <label for="password">Password <span class="label-hint">— 8 characters or more</span></label>
+              <label for="password">Password <span class="label-hint">· at least 8 characters</span></label>
               <div class="input-wrap">
-                <i class="fa-icon field-icon fa-solid fa-lock" aria-hidden="true"></i>
-                <input id="password" name="password" type="password" placeholder="Make it a good one" autocomplete="new-password" minlength="8" maxlength="128" required>
+                <input id="password" name="password" type="password" placeholder="Create a password" autocomplete="new-password" minlength="8" maxlength="128" required>
                 <button class="password-toggle" type="button" data-toggle-password="password" aria-label="Show password">Show</button>
               </div>
             </div>
             <div class="field">
               <label for="confirm_password">Confirm password</label>
               <div class="input-wrap">
-                <i class="fa-icon field-icon fa-solid fa-lock" aria-hidden="true"></i>
-                <input id="confirm_password" name="confirm_password" type="password" placeholder="One more time" autocomplete="new-password" minlength="8" maxlength="128" required>
+                <input id="confirm_password" name="confirm_password" type="password" placeholder="Enter it once more" autocomplete="new-password" minlength="8" maxlength="128" required>
               </div>
             </div>
-            <button class="submit-button" type="submit">Create my account <span aria-hidden="true"><i class="fa-icon fa-solid fa-arrow-right" aria-hidden="true"></i></span></button>
+            <button class="submit-button" type="submit">Register</button>
           </form>
-          <p class="switch-prompt">Already have a little corner here? <a href="{{ url_for('login') }}">Log in <span aria-hidden="true"><i class="fa-icon fa-solid fa-arrow-up-right-from-square" aria-hidden="true"></i></span></a></p>
         {% endif %}
-        <p class="privacy-note"><i class="fa-icon fa-solid fa-shield-halved" aria-hidden="true"></i>Your details stay yours. Always.</p>
+
+        <p class="privacy-note">By continuing, you agree to keep this a kind place for everyone.</p>
       </div>
-      <p class="panel-footer">© 2026 gather <span>•</span> A softer corner of the internet</p>
+      <p class="panel-footer">© 2026 gather</p>
     </section>
   </main>
   <script>
