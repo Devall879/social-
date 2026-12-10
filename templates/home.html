@@ -293,18 +293,47 @@
   </nav>
 
   <dialog class="story-create-dialog post-create-dialog" id="post-create-dialog" aria-labelledby="post-create-title">
-    <form class="story-create-panel" id="post-create-form" method="post" action="{{ url_for('create_post') }}" enctype="multipart/form-data">
+    <form class="post-create-panel" id="post-create-form" method="post" action="{{ url_for('create_post') }}" enctype="multipart/form-data">
       <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-      <div class="story-dialog-heading"><div><p class="feed-kicker">YOUR FEED</p><h2 id="post-create-title">New post</h2></div><button class="dialog-close" type="button" data-close-post-create aria-label="Close"><i class="fa-icon fa-solid fa-xmark" aria-hidden="true"></i></button></div>
-      <label class="story-upload-zone" for="post-media">
-        <span class="story-upload-icon"><i class="fa-icon fa-solid fa-image" aria-hidden="true"></i></span>
-        <strong>Choose a photo or video</strong><span>JPG, PNG, GIF, WebP, MP4 or WebM · up to {{ max_post_upload_mb }} MB</span>
-        <input class="sr-only" id="post-media" name="media" type="file" accept="image/png,image/jpeg,image/gif,image/webp,video/mp4,video/webm">
-      </label>
-      <div class="story-upload-preview" id="post-upload-preview" hidden></div>
-      <label class="story-caption-label" for="post-caption">Write a caption <span>optional</span></label>
-      <textarea class="story-caption-input post-caption-input" id="post-caption" name="caption" maxlength="2200" placeholder="Write a caption…"></textarea>
-      <button class="share-button story-submit-button" type="submit">Share post</button>
+      <header class="post-create-topbar">
+        <button class="post-create-close" type="button" data-close-post-create aria-label="Close"><i class="fa-icon fa-solid fa-arrow-left" aria-hidden="true"></i></button>
+        <h2 id="post-create-title">Create post</h2>
+        <span aria-hidden="true"></span>
+      </header>
+      <div class="post-create-scroll">
+        <div class="post-create-mode-tabs" role="tablist" aria-label="Post type">
+          <button class="post-mode-button is-active" type="button" role="tab" aria-selected="true" data-post-mode="photo"><i class="fa-icon fa-regular fa-image" aria-hidden="true"></i> Photo</button>
+          <button class="post-mode-button" type="button" role="tab" aria-selected="false" data-post-mode="video"><i class="fa-icon fa-solid fa-video" aria-hidden="true"></i> Video</button>
+          <button class="post-mode-button" type="button" role="tab" aria-selected="false" data-post-mode="text"><span class="text-mode-icon" aria-hidden="true">Aa</span> Text</button>
+        </div>
+
+        <div class="post-media-picker" id="post-media-picker">
+          <label class="post-add-media" for="post-media">
+            <span><i class="fa-icon fa-solid fa-plus" aria-hidden="true"></i></span>
+            <strong id="post-media-prompt">Add photo</strong>
+          </label>
+          <div class="post-upload-preview" id="post-upload-preview" hidden></div>
+          <input class="sr-only" id="post-media" name="media" type="file" accept="image/png,image/jpeg,image/gif,image/webp">
+        </div>
+        <p class="post-upload-help" id="post-upload-help">Choose one photo · up to {{ max_post_upload_mb }} MB</p>
+
+        <div class="post-caption-heading">
+          <label for="post-caption">Caption</label>
+          <span><output id="post-caption-count">0</output>/2200</span>
+        </div>
+        <textarea class="post-compose-caption" id="post-caption" name="caption" maxlength="2200" placeholder="Write a caption..."></textarea>
+
+        <div class="post-audience-row">
+          <span class="post-option-icon"><i class="fa-icon fa-solid fa-lock" aria-hidden="true"></i></span>
+          <span class="post-option-label">Audience</span>
+          <span class="post-option-value">Gather community</span>
+          <i class="fa-icon fa-solid fa-chevron-right" aria-hidden="true"></i>
+        </div>
+      </div>
+      <footer class="post-create-bottom">
+        <span>Share a moment with your people</span>
+        <button class="post-publish-button" type="submit">Post</button>
+      </footer>
     </form>
   </dialog>
 
@@ -368,23 +397,62 @@
     const postInput = document.getElementById('post-media');
     const postCaption = document.getElementById('post-caption');
     const postPreview = document.getElementById('post-upload-preview');
+    const postMediaPicker = document.getElementById('post-media-picker');
+    const postUploadHelp = document.getElementById('post-upload-help');
+    const postMediaPrompt = document.getElementById('post-media-prompt');
+    const postCaptionCount = document.getElementById('post-caption-count');
     let postPreviewUrl = null;
+    const clearPostPreview = (clearInput = true) => {
+      if (postPreviewUrl) URL.revokeObjectURL(postPreviewUrl);
+      postPreviewUrl = null;
+      postPreview.replaceChildren();
+      postPreview.hidden = true;
+      if (clearInput) postInput.value = '';
+    };
+    const setPostMode = (mode) => {
+      document.querySelectorAll('[data-post-mode]').forEach((button) => {
+        const isActive = button.dataset.postMode === mode;
+        button.classList.toggle('is-active', isActive);
+        button.setAttribute('aria-selected', isActive ? 'true' : 'false');
+      });
+      postMediaPicker.hidden = mode === 'text';
+      postUploadHelp.hidden = mode === 'text';
+      postInput.disabled = mode === 'text';
+      postInput.accept = mode === 'video'
+        ? 'video/mp4,video/webm'
+        : 'image/png,image/jpeg,image/gif,image/webp';
+      postCaption.setCustomValidity('');
+      postUploadHelp.textContent = mode === 'video'
+        ? 'Choose one video · up to {{ max_post_upload_mb }} MB'
+        : 'Choose one photo · up to {{ max_post_upload_mb }} MB';
+      postMediaPrompt.textContent = mode === 'video' ? 'Add video' : 'Add photo';
+      clearPostPreview();
+    };
     document.querySelectorAll('[data-open-post-create]').forEach((button) => {
-      button.addEventListener('click', () => postCreateDialog.showModal());
+      button.addEventListener('click', () => {
+        setPostMode('photo');
+        postCreateDialog.showModal();
+      });
     });
     document.querySelector('[data-close-post-create]').addEventListener('click', () => postCreateDialog.close());
     postCreateDialog.addEventListener('click', (event) => {
       if (event.target === postCreateDialog) postCreateDialog.close();
     });
+    document.querySelectorAll('[data-post-mode]').forEach((button) => {
+      button.addEventListener('click', () => setPostMode(button.dataset.postMode));
+    });
     postInput.addEventListener('change', () => {
-      if (postPreviewUrl) URL.revokeObjectURL(postPreviewUrl);
-      postPreview.replaceChildren();
+      clearPostPreview(false);
       const file = postInput.files[0];
       postPreview.hidden = !file;
-      if (!file) return;
+      if (!file) {
+        postCaption.setCustomValidity('');
+        return;
+      }
       postPreviewUrl = URL.createObjectURL(file);
       const preview = document.createElement(file.type.startsWith('video/') ? 'video' : 'img');
       preview.src = postPreviewUrl;
+      preview.className = 'post-preview-media';
       if (preview.tagName === 'VIDEO') {
         preview.autoplay = true;
         preview.muted = true;
@@ -393,25 +461,40 @@
       } else {
         preview.alt = 'Post preview';
       }
-      postPreview.append(preview);
+      const remove = document.createElement('button');
+      remove.className = 'post-preview-remove';
+      remove.type = 'button';
+      remove.setAttribute('aria-label', 'Remove selected media');
+      remove.innerHTML = '<i class="fa-icon fa-solid fa-xmark" aria-hidden="true"></i>';
+      postPreview.append(preview, remove);
+      postUploadHelp.textContent = file.name;
+      postCaption.setCustomValidity('');
+    });
+    postPreview.addEventListener('click', (event) => {
+      if (event.target.closest('.post-preview-remove')) {
+        clearPostPreview();
+        postUploadHelp.textContent = document.querySelector('[data-post-mode].is-active').dataset.postMode === 'video'
+          ? 'Choose one video · up to {{ max_post_upload_mb }} MB'
+          : 'Choose one photo · up to {{ max_post_upload_mb }} MB';
+      }
+    });
+    document.getElementById('post-caption').addEventListener('input', () => {
+      postCaptionCount.value = postCaption.value.length;
+      postCaption.setCustomValidity('');
     });
     postCreateDialog.addEventListener('close', () => {
-      if (postPreviewUrl) URL.revokeObjectURL(postPreviewUrl);
-      postPreviewUrl = null;
-      postPreview.replaceChildren();
-      postPreview.hidden = true;
-      postInput.value = '';
+      setPostMode('photo');
       postCaption.value = '';
+      postCaption.setCustomValidity('');
+      postCaptionCount.value = '0';
     });
     document.getElementById('post-create-form').addEventListener('submit', (event) => {
       if (!postCaption.value.trim() && !postInput.files.length) {
         event.preventDefault();
-        postInput.setCustomValidity('Choose a photo or video, or write a caption.');
-        postInput.reportValidity();
+        postCaption.setCustomValidity('Add a caption or choose a photo or video.');
+        postCaption.reportValidity();
       }
     });
-    postInput.addEventListener('change', () => postInput.setCustomValidity(''));
-    postCaption.addEventListener('input', () => postInput.setCustomValidity(''));
 
     const closePostMenus = () => {
       document.querySelectorAll('[data-post-menu]').forEach((menu) => {
