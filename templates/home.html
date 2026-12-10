@@ -11,7 +11,7 @@
   <link rel="stylesheet" href="{{ url_for('static', filename='auth.css') }}">
   <link rel="stylesheet" href="{{ url_for('static', filename='feed.css') }}">
 </head>
-<body class="feed-page" id="top" data-data-saver="{{ 'true' if app_settings.data_saver else 'false' }}" data-autoplay-videos="{{ 'true' if app_settings.autoplay_videos else 'false' }}" data-reduce-motion="{{ 'true' if app_settings.reduce_motion else 'false' }}">
+<body class="feed-page home-feed-page" id="top" data-data-saver="{{ 'true' if app_settings.data_saver else 'false' }}" data-autoplay-videos="{{ 'true' if app_settings.autoplay_videos else 'false' }}" data-reduce-motion="{{ 'true' if app_settings.reduce_motion else 'false' }}">
   {% if show_login_preloader %}
     <div class="login-preloader" data-login-preloader role="status" aria-label="Loading your feed">
       <div class="login-preloader-content">
@@ -195,6 +195,8 @@
                 </div>
               </header>
 
+              {% if post.caption %}<p class="post-caption"><strong>{{ post.username }}</strong> {{ post.caption }}</p>{% endif %}
+
               {% if post.media_kind == 'image' %}
                 <div class="post-media post-image-wrap">
                   <img src="{{ url_for('view_media', filename=post.media_filename, optimized=1) }}" alt="Photo shared by {{ post.display_name }}" loading="{{ 'eager' if loop.first else 'lazy' }}" decoding="async" fetchpriority="{{ 'high' if loop.first else 'low' }}">
@@ -214,37 +216,53 @@
                   <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
                   <button class="action-button like-button {% if post.liked_by_user %}is-liked{% endif %}" type="submit" aria-pressed="{{ 'true' if post.liked_by_user else 'false' }}" aria-label="{{ 'Unlike' if post.liked_by_user else 'Like' }} this post">
                     <i class="fa-icon {% if post.liked_by_user %}fa-solid{% else %}fa-regular{% endif %} fa-heart" aria-hidden="true"></i>
-                    <span class="like-label">{{ 'Liked' if post.liked_by_user else 'Like' }}</span>
+                    <span class="post-like-count" data-like-count>{{ post.like_count }}</span>
+                    <span class="like-label sr-only">{{ 'Liked' if post.liked_by_user else 'Like' }}</span>
                   </button>
                 </form>
-                <a class="action-button comments-link" href="#comments-{{ post.id }}"><span class="comment-outline" aria-hidden="true"><i class="fa-icon fa-regular fa-comment" aria-hidden="true"></i></span><span>Comment</span></a>
+                <button class="action-button comments-link" type="button" data-toggle-comments aria-expanded="false" aria-controls="comments-{{ post.id }}" aria-label="{{ post.comment_count }} comments"><span class="comment-outline" aria-hidden="true"><i class="fa-icon fa-regular fa-comment" aria-hidden="true"></i></span><span class="post-comment-count">{{ post.comment_count }}</span><span class="sr-only">Comments</span></button>
                 <button class="action-button share-post-button" type="button" data-share-post="{{ post.id }}" aria-label="Share this post"><i class="fa-icon fa-solid fa-paper-plane" aria-hidden="true"></i></button>
                 {% if post.media_kind == 'video' %}
                   <a class="action-button download-button" href="{{ url_for('download_media', filename=post.media_filename) }}" download><span aria-hidden="true"><i class="fa-icon fa-solid fa-arrow-down" aria-hidden="true"></i></span><span>Download video</span></a>
                 {% endif %}
               </div>
-              <div class="post-engagement-counts" aria-label="Post engagement">
-                <span><strong data-like-count>{{ post.like_count }}</strong> <span data-like-word>{% if post.like_count == 1 %}like{% else %}likes{% endif %}</span></span>
-                <a href="#comments-{{ post.id }}"><strong>{{ post.comment_count }}</strong> {% if post.comment_count == 1 %}comment{% else %}comments{% endif %}</a>
-              </div>
-              {% if post.caption %}<p class="post-caption"><strong>{{ post.username }}</strong> {{ post.caption }}</p>{% endif %}
+              <span class="sr-only" data-like-word>{% if post.like_count == 1 %}like{% else %}likes{% endif %}</span>
 
-              {% if post.comments %}
-                <div class="comment-list" id="comments-{{ post.id }}">
-                  {% for comment in post.comments %}
-                    <p class="comment-item"><strong>{{ comment.display_name }}</strong> {{ comment.body }}</p>
-                  {% endfor %}
-                </div>
-              {% else %}
-                <div class="comment-list comment-list-empty" id="comments-{{ post.id }}"><span>Be the first to leave a kind word.</span></div>
-              {% endif %}
+              <div class="post-comments-panel" id="comments-{{ post.id }}" hidden>
+                {% if post.comments %}
+                  <div class="comment-list">
+                    {% for comment in post.comments %}
+                      <div class="comment-thread">
+                        <p class="comment-item"><strong>{{ comment.display_name }}</strong> {{ comment.body }}</p>
+                        <button class="comment-reply-button" type="button" data-toggle-reply aria-expanded="false" aria-controls="reply-form-{{ post.id }}-{{ comment.id }}">Reply</button>
+                        {% if comment.replies %}
+                          <div class="comment-replies">
+                            {% for reply in comment.replies %}
+                              <p class="comment-item comment-reply"><strong>{{ reply.display_name }}</strong> {{ reply.body }}</p>
+                            {% endfor %}
+                          </div>
+                        {% endif %}
+                        <form class="reply-form comment-form" id="reply-form-{{ post.id }}-{{ comment.id }}" method="post" action="{{ url_for('add_comment', post_id=post.id) }}" hidden>
+                          <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                          <input type="hidden" name="parent_comment_id" value="{{ comment.id }}">
+                          <label class="sr-only" for="reply-body-{{ post.id }}-{{ comment.id }}">Reply to {{ comment.display_name }}</label>
+                          <input id="reply-body-{{ post.id }}-{{ comment.id }}" name="body" type="text" maxlength="1000" placeholder="Write a reply..." required>
+                          <button type="submit">Reply</button>
+                        </form>
+                      </div>
+                    {% endfor %}
+                  </div>
+                {% else %}
+                  <div class="comment-list comment-list-empty"><span>Be the first to leave a kind word.</span></div>
+                {% endif %}
 
-              <form class="comment-form" method="post" action="{{ url_for('add_comment', post_id=post.id) }}">
-                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-                <label class="sr-only" for="comment-{{ post.id }}">Add a comment</label>
+                <form class="comment-form" method="post" action="{{ url_for('add_comment', post_id=post.id) }}">
+                  <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                  <label class="sr-only" for="comment-{{ post.id }}">Add a comment</label>
                 <input id="comment-{{ post.id }}" name="body" type="text" maxlength="1000" placeholder="Add a comment…" required>
-                <button type="submit">Post</button>
-              </form>
+                  <button type="submit">Post</button>
+                </form>
+              </div>
             </article>
           {% endfor %}
         </div>
@@ -584,15 +602,46 @@
       });
     });
 
-    document.querySelectorAll('.comments-link').forEach((link) => {
-      link.addEventListener('click', (event) => {
-        const input = link.closest('.post-card')?.querySelector('.comment-form input');
-        if (!input) return;
-        event.preventDefault();
-        input.scrollIntoView({ behavior: 'smooth', block: 'center' });
-        window.setTimeout(() => input.focus({ preventScroll: true }), 220);
+    const setCommentsPanel = (button, open, focusInput = false) => {
+      const panel = document.getElementById(button.getAttribute('aria-controls'));
+      if (!panel) return;
+      panel.hidden = !open;
+      button.setAttribute('aria-expanded', String(open));
+      if (open && focusInput) {
+        panel.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+        window.setTimeout(() => panel.querySelector('.comment-form input')?.focus({ preventScroll: true }), 180);
+      }
+    };
+    document.querySelectorAll('[data-toggle-comments]').forEach((button) => {
+      button.addEventListener('click', () => {
+        setCommentsPanel(button, button.getAttribute('aria-expanded') !== 'true', true);
       });
     });
+    document.querySelectorAll('[data-toggle-reply]').forEach((button) => {
+      button.addEventListener('click', () => {
+        const form = document.getElementById(button.getAttribute('aria-controls'));
+        if (!form) return;
+        const open = form.hidden;
+        document.querySelectorAll('[data-toggle-reply]').forEach((otherButton) => {
+          if (otherButton === button) return;
+          otherButton.setAttribute('aria-expanded', 'false');
+          const otherForm = document.getElementById(otherButton.getAttribute('aria-controls'));
+          if (otherForm) otherForm.hidden = true;
+        });
+        form.hidden = !open;
+        button.setAttribute('aria-expanded', String(open));
+        if (open) form.querySelector('input[name="body"]')?.focus();
+      });
+    });
+    const initialCommentPanel = document.getElementById(window.location.hash.slice(1));
+    if (initialCommentPanel?.classList.contains('post-comments-panel')) {
+      const trigger = [...document.querySelectorAll('[data-toggle-comments]')]
+        .find((button) => button.getAttribute('aria-controls') === initialCommentPanel.id);
+      if (trigger) {
+        setCommentsPanel(trigger, true);
+        initialCommentPanel.scrollIntoView({ block: 'center' });
+      }
+    }
 
     document.querySelectorAll('.post-image-wrap img').forEach((image) => {
       image.addEventListener('dblclick', () => {

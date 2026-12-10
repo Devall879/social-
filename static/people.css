@@ -18,3 +18,79 @@
 @media (prefers-reduced-motion: reduce) {
   .people-page *, .people-page *::before, .people-page *::after { scroll-behavior: auto !important; transition-duration: .01ms !important; animation-duration: .01ms !important; }
 }
+
+@media (max-width: 720px) {
+  .feed-page.people-page {
+    background: linear-gradient(180deg, #18445d 0, #112d44 190px, #10283d 430px);
+    color: #f4f7fa;
+    font-family: Roboto, Arial, sans-serif;
+  }
+  .people-page button,
+  .people-page input { font-family: Roboto, Arial, sans-serif; }
+  .people-page .feed-header {
+    border-color: rgba(210, 227, 240, .12);
+    background: rgba(16, 40, 61, .9);
+    box-shadow: none;
+  }
+  .people-page .feed-header .brand,
+  .people-page .header-account,
+  .people-page .notification-bell { color: #f2f6f9; }
+  .people-page .people-layout { width: calc(100% - 24px); margin: 16px auto 35px; }
+  .people-page .people-back-link { gap: 8px; margin-bottom: 12px; color: #b6c8d5; font-size: 13px; }
+  .people-page .people-intro {
+    padding: 24px 16px 18px;
+    border-color: rgba(221, 236, 247, .09);
+    border-radius: 16px;
+    background: #142e45;
+    box-shadow: 0 5px 15px rgba(4, 17, 29, .12);
+  }
+  .people-page .people-intro-art { opacity: .28; }
+  .people-page .people-intro .profile-eyebrow,
+  .people-page .people-results-heading .profile-eyebrow { color: #8fc0df; font-size: 10px; letter-spacing: .8px; }
+  .people-page .people-intro h1 { color: #f5f8fa; font: 600 25px/1.2 Roboto, Arial, sans-serif; letter-spacing: 0; }
+  .people-page .people-intro h1 span { color: #a9d5ee; }
+  .people-page .people-intro > p:not(.profile-eyebrow) { max-width: 310px; margin: 9px 0 17px; color: #b8c7d2; font-size: 14px; line-height: 1.5; }
+  .people-page .people-search {
+    height: 48px;
+    gap: 10px;
+    padding: 0 6px 0 12px;
+    border-color: rgba(221, 236, 247, .13);
+    border-radius: 10px;
+    background: #10283d;
+    box-shadow: none;
+  }
+  .people-page .people-search:focus-within { border-color: #78b7dc; box-shadow: 0 0 0 3px rgba(120, 183, 220, .14); }
+  .people-page .people-search .fa-icon { color: #a9bac7; font-size: 16px; }
+  .people-page .people-search input { color: #f4f7fa; font-size: 15px; }
+  .people-page .people-search input::placeholder { color: #91a6b6; }
+  .people-page .clear-search { color: #c4d0d9; background: #29465d; }
+  .people-page .people-search button { height: 36px; padding: 0 13px; border-radius: 8px; background: #258fc4; font-size: 13px; font-weight: 500; }
+  .people-page .people-search button:hover { background: #36a0d4; }
+  .people-page .people-results { margin-top: 21px; }
+  .people-page .people-results-heading { align-items: center; margin: 0 3px 12px; }
+  .people-page .people-results-heading h2 { color: #f1f5f8; font: 500 17px/1.3 Roboto, Arial, sans-serif; letter-spacing: 0; }
+  .people-page .people-results-heading > span { color: #b2c0cb; font-size: 12px; }
+  .people-page .member-grid { gap: 10px; }
+  .people-page .member-card {
+    padding: 17px 11px 13px;
+    border-color: rgba(221, 236, 247, .08);
+    border-radius: 14px;
+    background: #142e45;
+    box-shadow: 0 4px 12px rgba(4, 17, 29, .1);
+  }
+  .people-page .member-avatar { width: 64px; height: 64px; margin-bottom: 11px; border-color: #29465d; color: #f4f7fa; background: #29475e; font: 500 20px Roboto, Arial, sans-serif; }
+  .people-page .member-profile-link > strong { color: #f3f6f8; font-size: 14px; font-weight: 500; }
+  .people-page .member-profile-link:hover > strong { color: #a9d5ee; }
+  .people-page .member-username { margin-top: 5px; color: #a9bac7; font-size: 12px; }
+  .people-page .member-follower-count { margin: 11px 0 12px; color: #b8c7d2; font-size: 12px; }
+  .people-page .member-follow-form .follow-button { min-height: 42px; border: 1px solid #258fc4; border-radius: 10px; color: #fff; background: #258fc4; font-size: 14px; font-weight: 500; }
+  .people-page .member-follow-form .follow-button:hover { border-color: #36a0d4; background: #36a0d4; }
+  .people-page .member-follow-form .follow-button.following { border-color: rgba(221, 236, 247, .15); color: #dbe6ed; background: #29465d; }
+  .people-page .member-message-form { margin-top: 8px; }
+  .people-page .member-message-link { min-height: 38px; align-items: center; border-color: rgba(221, 236, 247, .13); border-radius: 9px; color: #c1d8e8; background: transparent; font: 500 13px Roboto, Arial, sans-serif; }
+  .people-page .member-message-link:hover { background: rgba(221, 236, 247, .06); }
+  .people-page .people-empty { padding: 38px 18px; border-color: rgba(221, 236, 247, .08); border-radius: 14px; background: #142e45; }
+  .people-page .people-empty > span { color: #90c3e1; font-size: 29px; }
+  .people-page .people-empty h3 { color: #f1f5f8; font: 500 17px/1.35 Roboto, Arial, sans-serif; }
+  .people-page .people-empty p { color: #b5c4cf; font-size: 13px; line-height: 1.55; }
+}

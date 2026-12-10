@@ -304,7 +304,8 @@
   .stories-card { margin-bottom: 14px; padding: 14px 13px 12px; border-radius: 14px; }
   .push-alert-card { gap: 9px; margin-bottom: 14px; padding: 10px; }
   .push-alert-copy strong { font-size: 10px; }
-  .push-alert-copy p { font-size: 8px; }
+  .push-alert-copy p { font-size: 11px;
+        font-family: sans-serif; }
   .push-alert-button { min-height: 31px; padding: 0 10px; }
   .stories-heading { margin-bottom: 11px; }
   .stories-heading h2 { font-size: 13px; }
@@ -454,4 +455,127 @@
   .post-publish-button { position: absolute; right: 14px; bottom: max(12px, env(safe-area-inset-bottom)); left: 14px; width: calc(100% - 28px); }
   .post-create-bottom { align-items: flex-start; padding-bottom: max(68px, calc(58px + env(safe-area-inset-bottom))); }
   .post-create-bottom > span { display: none; }
+}
+
+.home-feed-page,
+.home-feed-page button,
+.home-feed-page input,
+.home-feed-page textarea { font-family: Roboto, Arial, sans-serif; }
+.home-feed-page .feed-title-row h1,
+.home-feed-page .feed-section-heading h2,
+.home-feed-page .stories-heading h2,
+.home-feed-page .empty-feed h2,
+.home-feed-page .post-avatar,
+.home-feed-page .composer-form textarea,
+.home-feed-page .post-menu-item,
+.home-feed-page .action-button,
+.home-feed-page .comment-form input { font-family: inherit; }
+.post-comments-panel { margin: 0 9px 9px; padding: 8px 10px 7px; border: 1px solid #e8e8ef; border-radius: 12px; background: #fbfbfd; }
+.post-comments-panel[hidden] { display: none; }
+.post-comments-panel [hidden] { display: none; }
+.post-comments-panel .comment-list { padding: 0 0 7px; border: 0; }
+.post-comments-panel .comment-list-empty { padding-bottom: 7px; }
+.post-comments-panel .comment-form { min-height: 40px; padding: 0; }
+.comment-thread + .comment-thread { margin-top: 8px; padding-top: 7px; border-top: 1px solid #e8e8ef; }
+.comment-thread .comment-item { margin: 0; line-height: 1.45; }
+.comment-reply-button { padding: 3px 0 5px; border: 0; color: #788796; background: none; cursor: pointer; font-size: 11px; font-weight: 600; }
+.comment-replies { margin: 0 0 4px 10px; padding-left: 10px; border-left: 1px solid #dfe4e9; }
+.comment-reply { padding-top: 5px; }
+.comments-link[aria-expanded="true"] { color: #8dc8e8; }
+
+/* Mobile feed styling based on the compact, deep-blue reference layout. */
+@media (max-width: 700px) {
+  .home-feed-page {
+    --feed-paper: #10283d;
+    --feed-card: #142e45;
+    --feed-ink: #f4f7fa;
+    --feed-muted: #a8b7c4;
+    --feed-line: #203b52;
+    background: linear-gradient(180deg, #18445d 0, #112d44 190px, #10283d 430px);
+    color: #f4f7fa;
+    font-family: Roboto, Arial, sans-serif;
+  }
+  .home-feed-page .feed-header {
+    border-color: rgba(210, 227, 240, .12);
+    background: rgba(16, 40, 61, .84);
+    box-shadow: none;
+  }
+  .home-feed-page .feed-header .brand,
+  .home-feed-page .header-account,
+  .home-feed-page .notification-bell { color: #f2f6f9; }
+  .home-feed-page .feed-layout { padding-top: 16px; }
+  .home-feed-page .feed-title-row h1 { color: #f6f8fa; font-family: inherit; font-size: 18px; font-weight: 600; line-height: 1.25; letter-spacing: 0; }
+  .home-feed-page .feed-title-row h1 span { color: #f6f8fa; }
+  .home-feed-page .feed-section-heading { margin-bottom: 9px; }
+  .home-feed-page .feed-section-heading h2 { color: #f1f5f8; font-family: inherit; font-size: 16px; font-weight: 500; line-height: 1.3; }
+  .home-feed-page .feed-section-heading > span { color: #b2c0cb; }
+  .home-feed-page .composer-card,
+  .home-feed-page .stories-card,
+  .home-feed-page .post-card,
+  .home-feed-page .empty-feed {
+    border: 1px solid rgba(221, 236, 247, .075);
+    border-radius: 14px;
+    background: rgba(18, 43, 64, .88);
+    box-shadow: 0 5px 15px rgba(4, 17, 29, .12);
+  }
+  .home-feed-page .composer-heading h2,
+  .home-feed-page .stories-heading h2 { color: #eef3f7; font-size: 14px; }
+  .home-feed-page .composer-heading p,
+  .home-feed-page .stories-heading p,
+  .home-feed-page .story-name { color: #a9bac7; font-size: 11px; }
+  .home-feed-page .composer-heading,
+  .home-feed-page .composer-bottom { border-color: rgba(221, 236, 247, .1); }
+  .home-feed-page .composer-form textarea { color: #f4f7fa; }
+  .home-feed-page .composer-form textarea::placeholder { color: #9aabba; }
+  .home-feed-page .stories-card { background: rgba(18, 43, 64, .88); }
+  .home-feed-page .story-avatar { border-color: #18364e; color: #f4f7fa; background: #29475e; }
+  .home-feed-page .story-ring-empty { background: #536879; }
+  .home-feed-page .push-alert-card { border-color: rgba(221, 236, 247, .1); background: #17354d; box-shadow: none; }
+  .home-feed-page .push-alert-icon { color: #eaf4fb; background: #31536b; }
+  .home-feed-page .push-alert-copy strong { color: #f2f6f9; }
+  .home-feed-page .push-alert-copy p { color: #b2c0cb; }
+  .home-feed-page .post-list { gap: 11px; }
+  .home-feed-page .post-card { overflow: hidden; padding: 0 0 5px; border-radius: 14px; }
+  .home-feed-page .post-header { min-height: 48px; padding: 8px 11px 6px; }
+  .home-feed-page .post-avatar-link { padding: 0; background: transparent; }
+  .home-feed-page .post-avatar { width: 32px; height: 32px; border: 0; }
+  .home-feed-page .post-author strong { color: #f4f7fa; font-size: 14px; font-weight: 500; }
+  .home-feed-page .post-author > span { margin-top: 3px; color: #9dafbd; font-size: 11px; }
+  .home-feed-page .post-author i { color: #71889a; }
+  .home-feed-page .post-menu-trigger { color: #d5e0e8; }
+  .home-feed-page .post-caption { margin: 0 11px 10px; color: #f1f5f8; font-size: 14px; line-height: 1.5; white-space: pre-wrap; }
+  .home-feed-page .post-caption strong { margin-right: 4px; color: #f7f9fa; font-weight: 500; }
+  .home-feed-page .post-media { margin: 0 8px; border-radius: 9px; background: #0c2235; }
+  .home-feed-page .post-image-wrap,
+  .home-feed-page .post-video-wrap { width: calc(100% - 16px); aspect-ratio: 3 / 2; }
+  .home-feed-page .post-image-wrap img,
+  .home-feed-page .post-video-wrap video { object-fit: cover; }
+  .home-feed-page .post-action-row { min-height: 36px; gap: 12px; padding: 0 11px; }
+  .home-feed-page .post-action-row .like-button,
+  .home-feed-page .post-action-row .comments-link { width: auto; height: 34px; justify-content: flex-start; gap: 5px; }
+  .home-feed-page .post-action-row .like-button .fa-icon,
+  .home-feed-page .post-action-row .comments-link .comment-outline { color: #e5edf3; font-size: 15px; }
+  .home-feed-page .comments-link[aria-expanded="true"] { color: #9cd3ef; }
+  .home-feed-page .post-action-row .like-button.is-liked .fa-icon { color: #ff7a8c; }
+  .home-feed-page .post-like-count,
+  .home-feed-page .post-comment-count { color: #c3d0da; font-size: 12px; font-weight: 400; }
+  .home-feed-page .post-action-row .share-post-button { display: none; }
+  .home-feed-page .post-comments-panel { margin: 0 8px 8px; padding: 9px 10px; border-color: rgba(221, 236, 247, .1); border-radius: 10px; background: #10283d; }
+  .home-feed-page .post-comments-panel .comment-list { padding: 0 0 8px; border: 0; }
+  .home-feed-page .comment-item { color: #dce5eb; font-size: 13px; }
+  .home-feed-page .comment-item strong { color: #f4f7fa; }
+  .home-feed-page .comment-thread + .comment-thread { border-color: rgba(221, 236, 247, .1); }
+  .home-feed-page .comment-reply-button { color: #91b8d2; font-size: 12px; }
+  .home-feed-page .comment-replies { border-color: rgba(221, 236, 247, .18); }
+  .home-feed-page .post-comments-panel .comment-form { min-height: 38px; margin: 0; border-color: rgba(221, 236, 247, .1); }
+  .home-feed-page .comment-list-empty { padding-bottom: 8px; border-top: 0; }
+  .home-feed-page .comment-list-empty span { color: #96aaba; font-size: 12px; }
+  .home-feed-page .comment-form input { color: #f3f6f8; font-size: 13px; }
+  .home-feed-page .comment-form input::placeholder { color: #95a8b7; }
+  .home-feed-page .comment-form button { color: #9fc9e8; font-size: 13px; }
+  .home-feed-page .mobile-app-nav { border-color: rgba(210, 227, 240, .13); background: rgba(13, 34, 52, .96); }
+  .home-feed-page .mobile-app-nav a,
+  .home-feed-page .mobile-app-nav button { color: #aab9c5; }
+  .home-feed-page .mobile-app-nav .mobile-nav-active { color: #f5f8fa; }
+  .home-feed-page .mobile-app-nav .mobile-nav-create { background: #258fc4; box-shadow: none; }
 }

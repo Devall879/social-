@@ -250,11 +250,19 @@ def init_sqlite_db():
                 id INTEGER PRIMARY KEY AUTOINCREMENT,
                 post_id INTEGER NOT NULL REFERENCES posts(id) ON DELETE CASCADE,
                 user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+                parent_comment_id INTEGER REFERENCES comments(id) ON DELETE CASCADE,
                 body TEXT NOT NULL,
                 created_at TEXT NOT NULL
             )
             """
         )
+        comment_columns = {
+            column["name"] for column in connection.execute("PRAGMA table_info(comments)").fetchall()
+        }
+        if "parent_comment_id" not in comment_columns:
+            connection.execute(
+                "ALTER TABLE comments ADD COLUMN parent_comment_id INTEGER REFERENCES comments(id) ON DELETE CASCADE"
+            )
         connection.execute(
             """
             CREATE TABLE IF NOT EXISTS follows (
@@ -417,9 +425,13 @@ def init_postgres_db():
                 id BIGSERIAL PRIMARY KEY,
                 post_id BIGINT NOT NULL REFERENCES posts(id) ON DELETE CASCADE,
                 user_id BIGINT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+                parent_comment_id BIGINT REFERENCES comments(id) ON DELETE CASCADE,
                 body TEXT NOT NULL,
                 created_at TEXT NOT NULL
             )"""
+        )
+        connection.execute(
+            "ALTER TABLE comments ADD COLUMN IF NOT EXISTS parent_comment_id BIGINT REFERENCES comments(id) ON DELETE CASCADE"
         )
         connection.execute(
             """CREATE TABLE IF NOT EXISTS follows (
@@ -914,12 +926,27 @@ def get_upload_size(upload):
 
 @app.route("/")
 def index():
-    if session.get("user_id"):
-        return redirect(url_for("home"))
+    user = current_user()
+    if user is not None:
+        response = app.make_response(
+            render_template("welcome.html", is_authenticated=True)
+        )
+        return mark_onboarding_seen(response)
     if request.cookies.get("gather_onboarding_seen") == "1":
         return redirect(url_for("login"))
-    response = app.make_response(render_template("welcome.html"))
+    response = app.make_response(
+        render_template("welcome.html", is_authenticated=False)
+    )
     return mark_onboarding_seen(response)
+
+
+@app.route("/launch")
+def launch_app():
+    user = current_user()
+    if user is None:
+        return redirect(url_for("login"))
+    session["show_login_preloader"] = True
+    return redirect(url_for("home"))
 
 
 @app.route("/login", methods=["GET", "POST"])
@@ -1092,10 +1119,11 @@ def home():
 
         post_ids = [post["id"] for post in post_rows]
         comments_by_post = {post_id: [] for post_id in post_ids}
+        comments_by_id = {}
         if post_ids:
             placeholders = ",".join("?" for _ in post_ids)
             comment_rows = connection.execute(
-                f"""SELECT c.id, c.post_id, c.body, c.created_at,
+                f"""SELECT c.id, c.post_id, c.parent_comment_id, c.body, c.created_at,
                            u.display_name, u.username
                     FROM comments c JOIN users u ON u.id = c.user_id
                     WHERE c.post_id IN ({placeholders})
@@ -1103,7 +1131,14 @@ def home():
                 post_ids,
             ).fetchall()
             for comment in comment_rows:
-                comments_by_post[comment["post_id"]].append(comment)
+                item = dict(comment)
+                item["replies"] = []
+                comments_by_id[item["id"]] = item
+                parent = comments_by_id.get(item["parent_comment_id"])
+                if parent:
+                    parent["replies"].append(item)
+                else:
+                    comments_by_post[item["post_id"]].append(item)
 
     for expired_story in expired_story_media:
         try:
@@ -1352,7 +1387,8 @@ def notification_center():
                       actor.display_name AS actor_name,
                       actor.username AS actor_username,
                       actor.profile_image_filename AS actor_profile_image,
-                      p.caption AS post_caption, c.body AS comment_body
+                       p.caption AS post_caption, c.body AS comment_body,
+                       c.parent_comment_id AS parent_comment_id
                FROM notifications n
                JOIN users actor ON actor.id = n.actor_id
                LEFT JOIN posts p ON p.id = n.post_id
@@ -2206,6 +2242,13 @@ def add_comment(post_id):
         return redirect(url_for("home"))
 
     body = request.form.get("body", "").strip()
+    raw_parent_comment_id = request.form.get("parent_comment_id", "").strip()
+    parent_comment_id = None
+    if raw_parent_comment_id:
+        try:
+            parent_comment_id = int(raw_parent_comment_id)
+        except ValueError:
+            abort(400)
     if not body:
         flash("Write a comment before you share it.", "error")
         return redirect(url_for("home"))
@@ -2218,23 +2261,42 @@ def add_comment(post_id):
         post = connection.execute("SELECT id, user_id FROM posts WHERE id = ?", (post_id,)).fetchone()
         if post is None:
             abort(404)
+        parent_comment = None
+        if parent_comment_id is not None:
+            parent_comment = connection.execute(
+                """SELECT id, user_id FROM comments
+                   WHERE id = ? AND post_id = ? AND parent_comment_id IS NULL""",
+                (parent_comment_id, post_id),
+            ).fetchone()
+            if parent_comment is None:
+                abort(404)
         comment_id = insert_id(
             connection,
-            "INSERT INTO comments (post_id, user_id, body, created_at) VALUES (?, ?, ?, ?)",
-            (post_id, user["id"], body, datetime.now(timezone.utc).isoformat()),
+            """INSERT INTO comments (post_id, user_id, parent_comment_id, body, created_at)
+               VALUES (?, ?, ?, ?, ?)""",
+            (post_id, user["id"], parent_comment_id, body, datetime.now(timezone.utc).isoformat()),
         )
-        create_notification(
-            connection,
-            post["user_id"],
-            user["id"],
-            "comment",
-            post_id=post_id,
-            comment_id=comment_id,
-        )
-        if post["user_id"] != user["id"]:
+        notification_recipients = {post["user_id"]}
+        if parent_comment:
+            notification_recipients.add(parent_comment["user_id"])
+        for recipient_id in notification_recipients:
+            create_notification(
+                connection,
+                recipient_id,
+                user["id"],
+                "comment",
+                post_id=post_id,
+                comment_id=comment_id,
+            )
+        push_recipient_id = parent_comment["user_id"] if parent_comment else post["user_id"]
+        push_action = "replied to your comment" if parent_comment else "commented on your post"
+        if push_recipient_id == user["id"] and parent_comment:
+            push_recipient_id = post["user_id"]
+            push_action = "commented on your post"
+        if push_recipient_id != user["id"]:
             push_notification = (
-                post["user_id"],
-                f"{user['display_name']} commented on your post",
+                push_recipient_id,
+                f"{user['display_name']} {push_action}",
                 body[:160],
                 f"{url_for('home')}#comments-{post_id}",
             )

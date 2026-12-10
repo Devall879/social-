@@ -44,6 +44,8 @@
           {% for item in notifications %}
             {% if item.event_type == 'follow' %}
               <a class="notification-item {% if not item.read_at %}notification-unread{% endif %}" href="{{ url_for('profile_page', username=item.actor_username) }}">
+            {% elif item.event_type == 'comment' %}
+              <a class="notification-item {% if not item.read_at %}notification-unread{% endif %}" href="{{ url_for('home') }}#comments-{{ item.post_id }}">
             {% else %}
               <a class="notification-item {% if not item.read_at %}notification-unread{% endif %}" href="{{ url_for('home') }}#post-{{ item.post_id }}">
             {% endif %}
@@ -53,7 +55,7 @@
                 </span>
                 <span class="notification-copy">
                   <span class="notification-main"><strong>{{ item.actor_name }}</strong>
-                    {% if item.event_type == 'like' %}liked your post{% elif item.event_type == 'comment' %}commented on your post{% else %}started following you{% endif %}
+                    {% if item.event_type == 'like' %}liked your post{% elif item.event_type == 'comment' and item.parent_comment_id %}replied to your comment{% elif item.event_type == 'comment' %}commented on your post{% else %}started following you{% endif %}
                   </span>
                   {% if item.event_type == 'comment' and item.comment_body %}<span class="notification-detail">“{{ item.comment_body }}”</span>
                   {% elif item.event_type != 'follow' and item.post_caption %}<span class="notification-detail">{{ item.post_caption }}</span>{% endif %}
