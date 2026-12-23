@@ -361,20 +361,35 @@
     </form>
   </dialog>
 
-  <dialog class="story-create-dialog" id="story-create-dialog" aria-labelledby="story-create-title">
-    <form class="story-create-panel" method="post" action="{{ url_for('create_story') }}" enctype="multipart/form-data">
+  <dialog class="story-create-dialog post-create-dialog story-post-create-dialog" id="story-create-dialog" aria-labelledby="story-create-title">
+    <form class="post-create-panel story-post-create-panel" method="post" action="{{ url_for('create_story') }}" enctype="multipart/form-data">
       <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-      <div class="story-dialog-heading"><div><p class="feed-kicker">A MOMENT FOR TODAY</p><h2 id="story-create-title">Add to your story</h2></div><button class="dialog-close" type="button" data-close-story-create aria-label="Close"><i class="fa-icon fa-solid fa-xmark" aria-hidden="true"></i></button></div>
-      <label class="story-upload-zone" for="story-media">
-        <span class="story-upload-icon"><i class="fa-icon fa-solid fa-image" aria-hidden="true"></i></span>
-        <strong>Choose a photo or video</strong><span>JPG, PNG, GIF, WebP, MP4 or WebM · up to {{ max_post_upload_mb }} MB</span>
-        <input class="sr-only" id="story-media" name="media" type="file" accept="image/png,image/jpeg,image/gif,image/webp,video/mp4,video/webm" required>
-      </label>
-      <div class="story-upload-preview" id="story-upload-preview" hidden></div>
-      <label class="story-caption-label" for="story-caption">Add a caption <span>optional</span></label>
-      <input class="story-caption-input" id="story-caption" name="caption" type="text" maxlength="220" placeholder="A little note for your friends…">
-      <p class="story-expiry-note"><i class="fa-icon fa-regular fa-clock" aria-hidden="true"></i> Your story will be visible for 24 hours.</p>
-      <button class="share-button story-submit-button" type="submit"><i class="fa-icon fa-solid fa-paper-plane" aria-hidden="true"></i> Share story</button>
+      <header class="post-create-topbar story-create-topbar">
+        <button class="post-create-close" type="button" data-close-story-create aria-label="Close"><i class="fa-icon fa-solid fa-arrow-left" aria-hidden="true"></i></button>
+        <h2 id="story-create-title">Add to your story</h2>
+        <span aria-hidden="true"></span>
+      </header>
+      <div class="post-create-scroll story-create-scroll">
+        <div class="post-media-picker story-media-picker">
+          <label class="post-add-media story-add-media" for="story-media">
+            <span><i class="fa-icon fa-solid fa-plus" aria-hidden="true"></i></span>
+            <strong>Add photo or video</strong>
+            <input class="sr-only" id="story-media" name="media" type="file" accept="image/png,image/jpeg,image/gif,image/webp,video/mp4,video/webm" required>
+          </label>
+          <div class="post-upload-preview story-upload-preview" id="story-upload-preview" hidden></div>
+        </div>
+        <p class="post-upload-help story-upload-help" id="story-upload-help">Choose one photo or video · up to {{ max_post_upload_mb }} MB</p>
+        <div class="post-caption-heading story-caption-heading">
+          <label for="story-caption">Caption</label>
+          <span>Optional</span>
+        </div>
+        <textarea class="post-compose-caption story-compose-caption" id="story-caption" name="caption" maxlength="220" placeholder="Add a little note for your friends..."></textarea>
+        <p class="story-expiry-note"><i class="fa-icon fa-regular fa-clock" aria-hidden="true"></i> Your story will be visible for 24 hours.</p>
+      </div>
+      <footer class="post-create-bottom story-create-bottom">
+        <span>Share a moment with your people</span>
+        <button class="post-publish-button" type="submit"><i class="fa-icon fa-solid fa-paper-plane" aria-hidden="true"></i> Share story</button>
+      </footer>
     </form>
   </dialog>
 
@@ -660,7 +675,17 @@
     const storyViewerDialog = document.getElementById('story-viewer-dialog');
     const storyInput = document.getElementById('story-media');
     const storyPreview = document.getElementById('story-upload-preview');
+    const storyUploadHelp = document.getElementById('story-upload-help');
+    const storyUploadHelpDefault = storyUploadHelp.textContent;
     let storyPreviewUrl = null;
+    const clearStoryPreview = (clearInput = true) => {
+      if (storyPreviewUrl) URL.revokeObjectURL(storyPreviewUrl);
+      storyPreviewUrl = null;
+      storyPreview.replaceChildren();
+      storyPreview.hidden = true;
+      if (clearInput) storyInput.value = '';
+      storyUploadHelp.textContent = storyUploadHelpDefault;
+    };
     let activeStoryOwner = 0;
     let activeStoryItem = 0;
     let storyTimer = null;
@@ -747,13 +772,13 @@
       if (event.target === createStoryDialog) createStoryDialog.close();
     });
     storyInput.addEventListener('change', () => {
-      if (storyPreviewUrl) URL.revokeObjectURL(storyPreviewUrl);
-      storyPreview.replaceChildren();
+      clearStoryPreview(false);
       const file = storyInput.files[0];
       storyPreview.hidden = !file;
       if (!file) return;
       storyPreviewUrl = URL.createObjectURL(file);
       const preview = document.createElement(file.type.startsWith('video/') ? 'video' : 'img');
+      preview.className = 'story-preview-media';
       preview.src = storyPreviewUrl;
       if (preview.tagName === 'VIDEO') {
         preview.autoplay = true;
@@ -763,14 +788,19 @@
       } else {
         preview.alt = 'Story preview';
       }
-      storyPreview.append(preview);
+      const remove = document.createElement('button');
+      remove.className = 'post-preview-remove';
+      remove.type = 'button';
+      remove.setAttribute('aria-label', 'Remove selected media');
+      remove.innerHTML = '<i class="fa-icon fa-solid fa-xmark" aria-hidden="true"></i>';
+      storyPreview.append(preview, remove);
+      storyUploadHelp.textContent = file.name;
+    });
+    storyPreview.addEventListener('click', (event) => {
+      if (event.target.closest('.post-preview-remove')) clearStoryPreview();
     });
     createStoryDialog.addEventListener('close', () => {
-      if (storyPreviewUrl) URL.revokeObjectURL(storyPreviewUrl);
-      storyPreviewUrl = null;
-      storyPreview.replaceChildren();
-      storyPreview.hidden = true;
-      storyInput.value = '';
+      clearStoryPreview();
     });
 
     const storyViewerStage = document.getElementById('story-viewer-stage');

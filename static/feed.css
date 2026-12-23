@@ -445,6 +445,16 @@
 .post-publish-button { min-width: 112px; min-height: 43px; padding: 0 20px; border: 0; border-radius: 24px; color: #fff; background: linear-gradient(105deg, #58a1ff 0%, #3d8df5 66%, #2f7fe7 100%); cursor: pointer; font: 600 14px -apple-system, BlinkMacSystemFont, 'SF Pro Text', 'SF Pro Display', 'Segoe UI', sans-serif; box-shadow: 0 7px 18px rgba(43,126,230,.2); }
 .post-publish-button:hover { background: linear-gradient(105deg, #70afff 0%, #4b98ff 66%, #3986ed 100%); }
 
+.story-post-create-dialog .story-create-scroll { padding-bottom: 18px; }
+.story-post-create-dialog .story-add-media strong { max-width: 88px; text-align: center; line-height: 1.35; }
+.story-post-create-dialog .story-upload-preview { max-height: none; margin-top: 0; }
+.story-post-create-dialog .story-upload-preview img,
+.story-post-create-dialog .story-upload-preview video { width: 100%; height: 100%; max-height: none; display: block; object-fit: cover; }
+.story-post-create-dialog .story-caption-heading { margin-top: 20px; }
+.story-post-create-dialog .story-compose-caption { min-height: 92px; }
+.story-post-create-dialog .story-expiry-note { display: flex; align-items: center; gap: 7px; margin: 13px 2px 0; color: #a4a7af; font-size: 11px; }
+.story-post-create-dialog .story-create-bottom .post-publish-button { display: inline-flex; align-items: center; justify-content: center; gap: 8px; }
+
 @media (max-width: 600px) {
   .post-create-dialog { width: 100vw; height: 100dvh; max-width: none; max-height: none; border: 0; border-radius: 0; }
   .post-create-panel { padding-right: 14px; padding-left: 14px; }

@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="theme-color" content="#f7f5f2">
+  <meta name="theme-color" content="#10283d">
   <title>Chat with {{ conversation.partner_name }} · gather</title>
   <link rel="stylesheet" href="{{ url_for('static', filename='auth.css') }}">
   <link rel="stylesheet" href="{{ url_for('static', filename='feed.css') }}">
@@ -35,9 +35,9 @@
   {% endwith %}
 
   <main class="chat-layout">
-    <a class="chat-back-link" href="{{ url_for('messages') }}"><span aria-hidden="true"><i class="fa-icon fa-solid fa-arrow-left" aria-hidden="true"></i></span> All messages</a>
     <section class="chat-panel">
       <header class="chat-header">
+        <a class="chat-back-link" href="{{ url_for('messages') }}" aria-label="Back to messages"><span aria-hidden="true"><i class="fa-icon fa-solid fa-chevron-left" aria-hidden="true"></i></span><span class="chat-back-label">Messages</span></a>
         <a class="chat-person-link" href="{{ url_for('profile_page', username=conversation.partner_username) }}">
           <span class="chat-avatar" aria-hidden="true">{% if conversation.partner_profile_image %}<img src="{{ url_for('serve_avatar', filename=conversation.partner_profile_image) }}" alt="">{% else %}{{ conversation.partner_name[:1]|upper }}{% endif %}</span>
           <span><strong>{{ conversation.partner_name }}</strong><small>@{{ conversation.partner_username }}</small></span>
@@ -67,7 +67,7 @@
         <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
         <label class="sr-only" for="message-body">Write a message</label>
         <textarea id="message-body" name="body" maxlength="2000" rows="1" placeholder="Write a message…" required></textarea>
-        <button type="submit" aria-label="Send message">Send <span aria-hidden="true"><i class="fa-icon fa-solid fa-arrow-up-right-from-square" aria-hidden="true"></i></span></button>
+        <button type="submit" aria-label="Send message">Send <span aria-hidden="true"><i class="fa-icon fa-solid fa-paper-plane" aria-hidden="true"></i></span></button>
       </form>
     </section>
     <p class="chat-privacy-note">A private conversation between you and {{ conversation.partner_name }}.</p>

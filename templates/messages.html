@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="theme-color" content="#f7f5f2">
+  <meta name="theme-color" content="#10283d">
   <title>Messages · gather</title>
   <link rel="stylesheet" href="{{ url_for('static', filename='auth.css') }}">
   <link rel="stylesheet" href="{{ url_for('static', filename='feed.css') }}">
@@ -35,7 +35,11 @@
   {% endwith %}
 
   <main class="inbox-layout">
-    <div class="inbox-heading"><h1>Messages<span>.</span></h1><p>Catch up, share a thought, say hello.</p></div>
+    <div class="inbox-heading">
+      <div>
+        <h1>Messages<span>.</span></h1>
+        <p>Catch up, share a thought, say hello.</p>
+      </div>
       <a class="new-message-link" href="{{ url_for('people_directory') }}"><span aria-hidden="true"><i class="fa-icon fa-solid fa-plus" aria-hidden="true"></i></span> Find someone</a>
     </div>
 
