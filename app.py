@@ -32,18 +32,19 @@ from werkzeug.utils import secure_filename
 
 # Use Flask's standard templates/ and static/ directories.
 app = Flask(__name__)
+IS_VERCEL = bool(os.environ.get("VERCEL"))
+MAX_MEDIA_UPLOAD_BYTES = (4 if IS_VERCEL else 100) * 1024 * 1024
 app.config.update(
     SECRET_KEY=os.environ.get("SECRET_KEY", "local-development-key-change-before-deploying"),
     SESSION_COOKIE_HTTPONLY=True,
     SESSION_COOKIE_SAMESITE="Lax",
     SESSION_COOKIE_SECURE=os.environ.get("FLASK_HTTPS", "").lower() in {"1", "true", "yes"},
-    MAX_CONTENT_LENGTH=4 * 1024 * 1024 if os.environ.get("VERCEL") else 80 * 1024 * 1024,
+    MAX_CONTENT_LENGTH=(4_500_000 if IS_VERCEL else MAX_MEDIA_UPLOAD_BYTES + 1024 * 1024),
 )
 
 INSTANCE_DIR = Path(app.instance_path)
 DATABASE = INSTANCE_DIR / "users.sqlite3"
 UPLOAD_DIR = INSTANCE_DIR / "uploads"
-IS_VERCEL = bool(os.environ.get("VERCEL"))
 DATABASE_URL = (
     os.environ.get("DATABASE_URL")
     or os.environ.get("POSTGRES_URL")
@@ -55,12 +56,12 @@ USE_POSTGRES = bool(DATABASE_URL)
 USE_REMOTE_MEDIA = IS_VERCEL or bool(
     os.environ.get("BLOB_STORE_ID") or os.environ.get("BLOB_READ_WRITE_TOKEN")
 )
-MAX_MEDIA_UPLOAD_BYTES = 4 * 1024 * 1024 if IS_VERCEL else 80 * 1024 * 1024
 USERNAME_PATTERN = re.compile(r"^[a-z0-9_]{3,20}$")
 EMAIL_PATTERN = re.compile(r"^[^\s@]+@[^\s@]+\.[^\s@]+$")
 IMAGE_EXTENSIONS = {".jpg", ".jpeg", ".png", ".gif", ".webp"}
 VIDEO_EXTENSIONS = {".mp4", ".webm"}
 ALLOWED_MEDIA_EXTENSIONS = IMAGE_EXTENSIONS | VIDEO_EXTENSIONS
+MESSAGE_REACTION_EMOJIS = ("❤️", "👍", "😂", "😮", "😢", "🙏")
 
 
 class DatabaseConnection:
@@ -313,6 +314,15 @@ def init_sqlite_db():
             )
             """
         )
+        connection.execute(
+            """CREATE TABLE IF NOT EXISTS message_reactions (
+                message_id INTEGER NOT NULL REFERENCES direct_messages(id) ON DELETE CASCADE,
+                user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+                emoji TEXT NOT NULL,
+                created_at TEXT NOT NULL,
+                PRIMARY KEY (message_id, user_id)
+            )"""
+        )
         connection.execute("CREATE INDEX IF NOT EXISTS posts_created_at_idx ON posts(created_at)")
         connection.execute("CREATE INDEX IF NOT EXISTS saved_posts_user_idx ON saved_posts(user_id, created_at)")
         connection.execute("CREATE INDEX IF NOT EXISTS stories_created_at_idx ON stories(created_at)")
@@ -328,6 +338,9 @@ def init_sqlite_db():
         )
         connection.execute(
             "CREATE INDEX IF NOT EXISTS direct_messages_conversation_idx ON direct_messages(conversation_id, id)"
+        )
+        connection.execute(
+            "CREATE INDEX IF NOT EXISTS message_reactions_message_idx ON message_reactions(message_id)"
         )
 
 
@@ -475,6 +488,15 @@ def init_postgres_db():
                 read_at TEXT
             )"""
         )
+        connection.execute(
+            """CREATE TABLE IF NOT EXISTS message_reactions (
+                message_id BIGINT NOT NULL REFERENCES direct_messages(id) ON DELETE CASCADE,
+                user_id BIGINT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+                emoji TEXT NOT NULL,
+                created_at TEXT NOT NULL,
+                PRIMARY KEY (message_id, user_id)
+            )"""
+        )
         connection.execute("CREATE INDEX IF NOT EXISTS posts_created_at_idx ON posts(created_at)")
         connection.execute("CREATE INDEX IF NOT EXISTS saved_posts_user_idx ON saved_posts(user_id, created_at)")
         connection.execute("CREATE INDEX IF NOT EXISTS stories_created_at_idx ON stories(created_at)")
@@ -490,6 +512,9 @@ def init_postgres_db():
         )
         connection.execute(
             "CREATE INDEX IF NOT EXISTS direct_messages_conversation_idx ON direct_messages(conversation_id, id)"
+        )
+        connection.execute(
+            "CREATE INDEX IF NOT EXISTS message_reactions_message_idx ON message_reactions(message_id)"
         )
 
 
@@ -1606,12 +1631,101 @@ def conversation_page(conversation_id):
                WHERE m.conversation_id = ? ORDER BY m.id ASC""",
             (conversation_id,),
         ).fetchall()
+        reaction_rows = connection.execute(
+            """SELECT mr.message_id, mr.user_id, mr.emoji
+               FROM message_reactions mr
+               JOIN direct_messages m ON m.id = mr.message_id
+               WHERE m.conversation_id = ?""",
+            (conversation_id,),
+        ).fetchall()
+
+    reactions_by_message = {}
+    for reaction in reaction_rows:
+        message_reactions = reactions_by_message.setdefault(reaction["message_id"], {})
+        summary = message_reactions.setdefault(
+            reaction["emoji"], {"emoji": reaction["emoji"], "count": 0, "mine": False}
+        )
+        summary["count"] += 1
+        summary["mine"] = summary["mine"] or reaction["user_id"] == user["id"]
+
+    rendered_messages = []
+    for message in message_rows:
+        rendered_message = dict(message)
+        summaries = reactions_by_message.get(message["id"], {})
+        rendered_message["reactions"] = [
+            summaries[emoji] for emoji in MESSAGE_REACTION_EMOJIS if emoji in summaries
+        ]
+        rendered_messages.append(rendered_message)
 
     return render_template(
         "conversation.html",
         user=user,
         conversation=conversation,
-        messages=message_rows,
+        messages=rendered_messages,
+        reaction_emojis=MESSAGE_REACTION_EMOJIS,
+    )
+
+
+@app.route("/messages/<int:conversation_id>/<int:message_id>/reactions", methods=["POST"])
+def toggle_message_reaction(conversation_id, message_id):
+    user = current_user()
+    if user is None:
+        return jsonify(error="authentication_required"), 401
+    if not valid_csrf():
+        return jsonify(error="invalid_csrf_token"), 400
+
+    payload = request.get_json(silent=True) or {}
+    emoji = str(payload.get("emoji") or "")
+    if emoji not in MESSAGE_REACTION_EMOJIS:
+        return jsonify(error="invalid_reaction"), 400
+
+    with get_db() as connection:
+        message = connection.execute(
+            """SELECT m.id FROM direct_messages m
+               JOIN conversations c ON c.id = m.conversation_id
+               WHERE m.id = ? AND c.id = ?
+                 AND (c.user_one_id = ? OR c.user_two_id = ?)""",
+            (message_id, conversation_id, user["id"], user["id"]),
+        ).fetchone()
+        if message is None:
+            abort(404)
+
+        existing = connection.execute(
+            "SELECT emoji FROM message_reactions WHERE message_id = ? AND user_id = ?",
+            (message_id, user["id"]),
+        ).fetchone()
+        if existing is not None and existing["emoji"] == emoji:
+            connection.execute(
+                "DELETE FROM message_reactions WHERE message_id = ? AND user_id = ?",
+                (message_id, user["id"]),
+            )
+        else:
+            connection.execute(
+                """INSERT INTO message_reactions (message_id, user_id, emoji, created_at)
+                   VALUES (?, ?, ?, ?)
+                   ON CONFLICT (message_id, user_id) DO UPDATE SET
+                     emoji = excluded.emoji,
+                     created_at = excluded.created_at""",
+                (message_id, user["id"], emoji, datetime.now(timezone.utc).isoformat()),
+            )
+
+        reaction_rows = connection.execute(
+            """SELECT emoji, COUNT(*) AS reaction_count,
+                      SUM(CASE WHEN user_id = ? THEN 1 ELSE 0 END) AS mine
+               FROM message_reactions WHERE message_id = ? GROUP BY emoji""",
+            (user["id"], message_id),
+        ).fetchall()
+
+    reactions = {
+        reaction["emoji"]: {
+            "emoji": reaction["emoji"],
+            "count": reaction["reaction_count"],
+            "mine": bool(reaction["mine"]),
+        }
+        for reaction in reaction_rows
+    }
+    return jsonify(
+        reactions=[reactions[reaction] for reaction in MESSAGE_REACTION_EMOJIS if reaction in reactions]
     )
 
 

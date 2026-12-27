@@ -217,4 +217,6 @@ body.profile-page { font-family: -apple-system, BlinkMacSystemFont, 'SF Pro Text
 .profile-page .profile-edit-link, .profile-page .follow-button { font-size: 16px; }
 .profile-page .profile-highlight-label { font-size: 16px; }
 .profile-page .profile-large-avatar { width: 94px; height: 94px; }
-.profile-page .profile-post-media { aspect-ratio: .78; }
+.profile-page .profile-post-media { height: auto; min-height: 0; aspect-ratio: auto; }
+.profile-page .profile-post-media img,
+.profile-page .profile-post-media video { height: auto; object-fit: contain; object-position: center; }

@@ -376,10 +376,10 @@
 @keyframes post-heart-burst { 0% { opacity: 0; transform: scale(.2); } 28% { opacity: 1; transform: scale(1.08); } 58% { opacity: 1; transform: scale(.96); } 100% { opacity: 0; transform: scale(1.22); } }
 @media (prefers-reduced-motion: reduce) { .post-card { transition: none; } .post-double-heart { animation-duration: .01ms; } }
 
-/* Keep every uploaded frame centered and fully visible in the feed. */
-.post-image-wrap, .post-video-wrap { width: 100%; position: relative; display: grid; place-items: center; overflow: hidden; aspect-ratio: 4 / 5; max-height: none; background: #17151e; }
-.post-image-wrap img, .post-video-wrap video { width: 100%; height: 100%; max-height: none; object-fit: contain; object-position: center; }
-.post-image-wrap img { position: absolute; inset: 0; cursor: zoom-in; }
+/* Keep uploaded media at its original aspect ratio in every feed size. */
+.post-image-wrap, .post-video-wrap { width: 100%; position: relative; display: block; overflow: hidden; aspect-ratio: auto; max-height: none; background: #17151e; }
+.post-image-wrap img, .post-video-wrap video { width: 100%; height: auto; max-height: none; object-fit: contain; object-position: center; }
+.post-image-wrap img { position: static; cursor: zoom-in; }
 .post-video-wrap video { display: block; background: #17151e; }
 .post-action-row .like-button, .post-action-row .comments-link, .post-action-row .share-post-button, .post-action-row .download-button { width: 40px; height: 40px; justify-content: center; }
 .post-action-row .like-button .fa-icon, .post-action-row .comments-link .comment-outline, .post-action-row .share-post-button .fa-icon, .post-action-row .download-button > span:first-child { font-size: 22px; }
@@ -444,6 +444,7 @@
 .post-create-bottom > span { color: #92969f; font-size: 10px; }
 .post-publish-button { min-width: 112px; min-height: 43px; padding: 0 20px; border: 0; border-radius: 24px; color: #fff; background: linear-gradient(105deg, #58a1ff 0%, #3d8df5 66%, #2f7fe7 100%); cursor: pointer; font: 600 14px -apple-system, BlinkMacSystemFont, 'SF Pro Text', 'SF Pro Display', 'Segoe UI', sans-serif; box-shadow: 0 7px 18px rgba(43,126,230,.2); }
 .post-publish-button:hover { background: linear-gradient(105deg, #70afff 0%, #4b98ff 66%, #3986ed 100%); }
+.post-publish-button:disabled { cursor: wait; filter: saturate(.7); opacity: .72; }
 
 .story-post-create-dialog .story-create-scroll { padding-bottom: 18px; }
 .story-post-create-dialog .story-add-media strong { max-width: 88px; text-align: center; line-height: 1.35; }
@@ -557,9 +558,9 @@
   .home-feed-page .post-caption strong { margin-right: 4px; color: #f7f9fa; font-weight: 500; }
   .home-feed-page .post-media { margin: 0 8px; border-radius: 9px; background: #0c2235; }
   .home-feed-page .post-image-wrap,
-  .home-feed-page .post-video-wrap { width: calc(100% - 16px); aspect-ratio: 3 / 2; }
+  .home-feed-page .post-video-wrap { width: calc(100% - 16px); height: auto; aspect-ratio: auto; }
   .home-feed-page .post-image-wrap img,
-  .home-feed-page .post-video-wrap video { object-fit: cover; }
+  .home-feed-page .post-video-wrap video { height: auto; object-fit: contain; }
   .home-feed-page .post-action-row { min-height: 36px; gap: 12px; padding: 0 11px; }
   .home-feed-page .post-action-row .like-button,
   .home-feed-page .post-action-row .comments-link { width: auto; height: 34px; justify-content: flex-start; gap: 5px; }

@@ -423,6 +423,13 @@
     }
 
     const postCreateDialog = document.getElementById('post-create-dialog');
+    const lockFormSubmission = (form) => {
+      if (form.dataset.submitting === 'true') return false;
+      form.dataset.submitting = 'true';
+      const button = form.querySelector('button[type="submit"]');
+      if (button) button.disabled = true;
+      return true;
+    };
     const postInput = document.getElementById('post-media');
     const postCaption = document.getElementById('post-caption');
     const postPreview = document.getElementById('post-upload-preview');
@@ -517,12 +524,15 @@
       postCaption.setCustomValidity('');
       postCaptionCount.value = '0';
     });
-    document.getElementById('post-create-form').addEventListener('submit', (event) => {
+    const postCreateForm = document.getElementById('post-create-form');
+    postCreateForm.addEventListener('submit', (event) => {
       if (!postCaption.value.trim() && !postInput.files.length) {
         event.preventDefault();
         postCaption.setCustomValidity('Add a caption or choose a photo or video.');
         postCaption.reportValidity();
+        return;
       }
+      if (!lockFormSubmission(postCreateForm)) event.preventDefault();
     });
 
     const closePostMenus = () => {
@@ -562,6 +572,9 @@
       });
     });
     document.querySelector('[data-close-post-edit]').addEventListener('click', () => postEditDialog.close());
+    postEditForm.addEventListener('submit', (event) => {
+      if (!lockFormSubmission(postEditForm)) event.preventDefault();
+    });
     postEditDialog.addEventListener('click', (event) => {
       if (event.target === postEditDialog) postEditDialog.close();
     });
@@ -768,6 +781,10 @@
       button.addEventListener('click', () => createStoryDialog.showModal());
     });
     document.querySelector('[data-close-story-create]').addEventListener('click', () => createStoryDialog.close());
+    const storyCreateForm = createStoryDialog.querySelector('form');
+    storyCreateForm.addEventListener('submit', (event) => {
+      if (!lockFormSubmission(storyCreateForm)) event.preventDefault();
+    });
     createStoryDialog.addEventListener('click', (event) => {
       if (event.target === createStoryDialog) createStoryDialog.close();
     });

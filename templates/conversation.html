@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="en">
+<html lang="en" class="conversation-document">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -52,9 +52,24 @@
               {% if message.sender_id != user.id %}
                 <span class="chat-message-avatar" aria-hidden="true">{% if message.sender_profile_image %}<img src="{{ url_for('serve_avatar', filename=message.sender_profile_image) }}" alt="">{% else %}{{ message.sender_name[:1]|upper }}{% endif %}</span>
               {% endif %}
-              <div class="chat-message-content">
-                <p>{{ message.body }}</p>
+              <div class="chat-message-content" data-reaction-url="{{ url_for('toggle_message_reaction', conversation_id=conversation.id, message_id=message.id) }}">
+                <div class="chat-message-bubble-row">
+                  <p>{{ message.body }}</p>
+                  <div class="chat-reaction-area">
+                    <button class="chat-reaction-toggle" type="button" aria-label="React to this message" aria-expanded="false"><span aria-hidden="true">+</span></button>
+                    <div class="chat-reaction-picker" role="group" aria-label="Choose a reaction" hidden>
+                      {% for emoji in reaction_emojis %}<button type="button" class="chat-reaction-choice" data-emoji="{{ emoji }}" aria-label="React with {{ emoji }}">{{ emoji }}</button>{% endfor %}
+                    </div>
+                  </div>
+                </div>
                 <span class="chat-message-meta"><time datetime="{{ message.created_at }}">{{ message.created_at[:16].replace('T', ' ') }}</time>{% if message.sender_id == user.id %}<span>{% if message.read_at %}Seen{% else %}Sent{% endif %}</span>{% endif %}</span>
+                <div class="chat-reactions" aria-label="Message reactions">
+                  {% for reaction in message.reactions %}
+                    <button class="chat-reaction {% if reaction.mine %}is-mine{% endif %}" type="button" data-emoji="{{ reaction.emoji }}" aria-pressed="{{ 'true' if reaction.mine else 'false' }}" aria-label="{{ reaction.count }} {{ reaction.emoji }} reactions">
+                      <span aria-hidden="true">{{ reaction.emoji }}</span><span class="chat-reaction-count">{{ reaction.count }}</span>
+                    </button>
+                  {% endfor %}
+                </div>
               </div>
             </article>
           {% endfor %}
@@ -75,6 +90,85 @@
   <script>
     const thread = document.getElementById('chat-thread');
     thread.scrollTop = thread.scrollHeight;
+
+    const messageForm = document.querySelector('.chat-compose');
+    messageForm.addEventListener('submit', (event) => {
+      if (messageForm.dataset.submitting === 'true') {
+        event.preventDefault();
+        return;
+      }
+      messageForm.dataset.submitting = 'true';
+      messageForm.querySelector('button[type="submit"]').disabled = true;
+    });
+
+    const reactionCsrfToken = messageForm.querySelector('input[name="csrf_token"]').value;
+    document.querySelectorAll('.chat-message-content[data-reaction-url]').forEach((messageContent) => {
+      messageContent.addEventListener('click', async (event) => {
+        const target = event.target.closest?.('button');
+        if (!target) return;
+
+        const picker = messageContent.querySelector('.chat-reaction-picker');
+        const pickerToggle = target.closest('.chat-reaction-toggle');
+        if (pickerToggle) {
+          picker.hidden = !picker.hidden;
+          pickerToggle.setAttribute('aria-expanded', String(!picker.hidden));
+          return;
+        }
+
+        const emoji = target.dataset.emoji;
+        if (!emoji || target.disabled) return;
+
+        messageContent.querySelectorAll('button').forEach((button) => { button.disabled = true; });
+        try {
+          const response = await fetch(messageContent.dataset.reactionUrl, {
+            method: 'POST',
+            credentials: 'same-origin',
+            headers: {
+              Accept: 'application/json',
+              'Content-Type': 'application/json',
+              'X-CSRF-Token': reactionCsrfToken,
+            },
+            body: JSON.stringify({ emoji }),
+          });
+          const result = await response.json();
+          if (!response.ok || !Array.isArray(result.reactions)) throw new Error('Could not save reaction.');
+
+          const reactionList = messageContent.querySelector('.chat-reactions');
+          reactionList.replaceChildren();
+          result.reactions.forEach((reaction) => {
+            const button = document.createElement('button');
+            button.className = `chat-reaction${reaction.mine ? ' is-mine' : ''}`;
+            button.type = 'button';
+            button.dataset.emoji = reaction.emoji;
+            button.setAttribute('aria-pressed', String(reaction.mine));
+            button.setAttribute('aria-label', `${reaction.count} ${reaction.emoji} reactions`);
+            const symbol = document.createElement('span');
+            symbol.setAttribute('aria-hidden', 'true');
+            symbol.textContent = reaction.emoji;
+            const count = document.createElement('span');
+            count.className = 'chat-reaction-count';
+            count.textContent = String(reaction.count);
+            button.append(symbol, count);
+            reactionList.append(button);
+          });
+          picker.hidden = true;
+          messageContent.querySelector('.chat-reaction-toggle').setAttribute('aria-expanded', 'false');
+        } catch (_error) {
+          messageContent.querySelector('.chat-reaction-toggle').title = 'Could not save reaction. Tap to try again.';
+        } finally {
+          messageContent.querySelectorAll('button').forEach((button) => { button.disabled = false; });
+        }
+      });
+    });
+
+    const chatViewport = window.visualViewport;
+    const updateChatViewport = () => {
+      const height = chatViewport ? chatViewport.height : window.innerHeight;
+      document.documentElement.style.setProperty('--chat-viewport-height', `${height}px`);
+    };
+    updateChatViewport();
+    chatViewport?.addEventListener('resize', updateChatViewport);
+    window.addEventListener('resize', updateChatViewport);
   </script>
   <script src="{{ url_for('static', filename='notifications.js') }}" defer></script>
 </body>
